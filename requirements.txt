@@ -1,0 +1,16 @@
+# Hugging Face
+transformers
+datasets
+accelerate
+evaluate
+safetensors
+tokenizers
+
+# Notebook & Data Science
+ipykernel
+jupyterlab
+matplotlib
+seaborn
+tqdm
+scikit-learn
+scipy
