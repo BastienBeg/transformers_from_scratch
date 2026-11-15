@@ -12,5 +12,9 @@ jupyterlab
 matplotlib
 seaborn
 tqdm
+ipywidgets
 scikit-learn
 scipy
+
+# NLP
+sentence_transformers
