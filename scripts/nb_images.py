@@ -17,7 +17,7 @@ GITLAB_BRANCH = "main"
 NOTEBOOK_DIR  = "notebooks"   # dossier contenant les notebooks dans le repo
 IMAGES_SUBDIR = "images"      # sous-dossier des images, relatif au notebook
 
-BASE_URL = f"https://gitlab.com/{GITLAB_USER}/{GITLAB_REPO}/-/raw/{GITLAB_BRANCH}/{NOTEBOOK_DIR}/{IMAGES_SUBDIR}"
+BASE_URL = f"https://gitlab.utc.fr/{GITLAB_USER}/{GITLAB_REPO}/-/raw/{GITLAB_BRANCH}/{NOTEBOOK_DIR}/{IMAGES_SUBDIR}"
 
 # src="images/foo.png"  ou  src="./images/foo.png"
 REL_RE = re.compile(r'src="(?:\./)?' + re.escape(IMAGES_SUBDIR) + r'/([^"]+)"')
