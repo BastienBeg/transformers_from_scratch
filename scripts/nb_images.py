@@ -10,19 +10,18 @@ import re
 import sys
 from pathlib import Path
 
-# À ADAPTER
+# ⚠️ À ADAPTER
 GITLAB_USER   = "beghinba"
 GITLAB_REPO   = "tz-transformers"
 GITLAB_BRANCH = "main"
-NOTEBOOK_DIR  = "notebooks"   # dossier contenant les notebooks dans le repo
-IMAGES_SUBDIR = "images"      # sous-dossier des images, relatif au notebook
+NOTEBOOK_DIR  = "notebooks"
+IMAGES_SUBDIR = "images"
 
 BASE_URL = f"https://gitlab.utc.fr/{GITLAB_USER}/{GITLAB_REPO}/-/raw/{GITLAB_BRANCH}/{NOTEBOOK_DIR}/{IMAGES_SUBDIR}"
 
-# src="images/foo.png"  ou  src="./images/foo.png"
-REL_RE = re.compile(r'src="(?:\./)?' + re.escape(IMAGES_SUBDIR) + r'/([^"]+)"')
-# src="https://.../notebooks/images/foo.png"
-ABS_RE = re.compile(re.escape(BASE_URL) + r'/([^"]+)')
+# Groupes : 1 = 'src="'  , 2 = nom du fichier  , 3 = '"'
+REL_RE = re.compile(r'(src=")(?:\./)?' + re.escape(IMAGES_SUBDIR) + r'/([^"]+)(")')
+ABS_RE = re.compile(r'(src=")' + re.escape(BASE_URL) + r'/([^"]+)(")')
 
 
 def transform(path: Path, to_abs: bool):
@@ -34,9 +33,15 @@ def transform(path: Path, to_abs: bool):
         new_lines = []
         for line in cell.get("source", []):
             if to_abs:
-                new = REL_RE.sub(lambda m: f'src="{BASE_URL}/{m.group(1)}"', line)
+                new = REL_RE.sub(
+                    lambda m: f'{m.group(1)}{BASE_URL}/{m.group(2)}{m.group(3)}',
+                    line,
+                )
             else:
-                new = ABS_RE.sub(lambda m: f'src="{IMAGES_SUBDIR}/{m.group(1)}"', line)
+                new = ABS_RE.sub(
+                    lambda m: f'{m.group(1)}{IMAGES_SUBDIR}/{m.group(2)}{m.group(3)}',
+                    line,
+                )
             if new != line:
                 changed = True
             new_lines.append(new)
