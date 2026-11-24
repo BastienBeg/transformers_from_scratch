@@ -14,7 +14,8 @@
         "ms-python.vscode-pylance",
         "ms-toolsai.jupyter",
         "ms-toolsai.vscode-jupyter-cell-tags",
-        "njpwerner.autodocstring"
+        "njpwerner.autodocstring",
+        "sst-dev.opencode"
       ],
       "settings": {
         "python.defaultInterpreterPath": "/usr/local/bin/python"
@@ -24,5 +25,7 @@
   "mounts": [
     "source=hf-cache,target=/root/.cache/huggingface,type=volume"
   ],
-  "remoteUser": "root"
+  "remoteUser": "root",
+  "postCreateCommand": "curl -fsSL https://opencode.ai/install | bash",
+  "containerEnv": { "OPENROUTER_API_KEY": "${localEnv:OPENROUTER_API_KEY}" }
 }
