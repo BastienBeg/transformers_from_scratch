@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arithmetic Transformer</title>
+<link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+<header>
+  <h1>Arithmetic Transformer</h1>
+  <p>Transformer seq2seq from scratch en PyTorch, entraine sur des additions et soustractions jusqu'a 3 chiffres.</p>
+  <div class="model-indicator" id="model-indicator">
+    <span style="color:#9ca3cf">Chargement des modeles...</span>
+  </div>
+</header>
+
+<main>
+
+  <!-- Modeles -->
+  <section>
+    <div class="section-title">Modeles entrainees</div>
+    <div class="section-desc">
+      Chaque configuration a ete entrainee plusieurs fois. Seul le meilleur run
+      de chaque config est affiche. Clique sur <strong>Selectionner</strong>
+      pour choisir le modele utilise ensuite.
+    </div>
+    <div class="model-table-wrap">
+      <table class="model-table">
+        <thead>
+          <tr>
+            <th>Configuration</th>
+            <th>Data</th>
+            <th>d_model</th>
+            <th>Layers</th>
+            <th>Tetes</th>
+            <th>Params</th>
+            <th>Accuracy</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="config-tbody">
+          <tr><td colspan="8" style="color:#9ca3af;font-size:0.85rem">Chargement...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Playground -->
+  <section>
+    <div class="section-title">Tester le modele</div>
+    <div class="section-desc">
+      Saisis une operation (ex: <code>199+1=</code>). Le modele calcule le resultat
+      et le compare a la valeur attendue. Limite : 3 chiffres par operande.
+    </div>
+
+    <div class="playground-row">
+      <input class="input" type="text" id="expr-input" value="199+1=" spellcheck="false">
+      <button class="btn" id="predict-btn">Calculer</button>
+    </div>
+
+    <div class="prediction-result" id="prediction-result">
+      Saisis une expression et clique sur Calculer.
+    </div>
+
+    <div class="examples">
+      <button class="example-btn" onclick="setExample('199+1=')">199+1=</button>
+      <button class="example-btn" onclick="setExample('100-1=')">100-1=</button>
+      <button class="example-btn" onclick="setExample('999+1=')">999+1=</button>
+      <button class="example-btn" onclick="setExample('54-15=')">54-15=</button>
+      <button class="example-btn" onclick="setExample('500-123=')">500-123=</button>
+      <button class="example-btn" onclick="setExample('7+5=')">7+5=</button>
+    </div>
+  </section>
+
+  <!-- Attention -->
+  <section>
+    <div class="section-title">Visualisation de l'attention</div>
+    <div class="section-desc">
+      Les poids d'attention montrent comment le modele relie chaque token
+      du resultat aux tokens de l'entree. La heatmap montre l'attention
+      interne a l'encodeur; le graphe de flux montre comment le decodeur
+      consulte l'encodeur.
+    </div>
+
+    <div class="playground-row">
+      <input class="input" type="text" id="attn-expr-input" value="199+1=" spellcheck="false">
+      <button class="btn" id="attn-load-btn">Visualiser</button>
+    </div>
+
+    <div class="examples">
+      <button class="example-btn" onclick="loadAttentionExample('199+1=')">199+1= (retenue)</button>
+      <button class="example-btn" onclick="loadAttentionExample('100-1=')">100-1= (emprunt)</button>
+      <button class="example-btn" onclick="loadAttentionExample('123+456=')">123+456= (simple)</button>
+    </div>
+
+    <div class="attention-controls">
+      <label for="attn-layer">Couche</label>
+      <select id="attn-layer"></select>
+      <label for="attn-head">Tete</label>
+      <select id="attn-head"></select>
+    </div>
+
+    <div class="status-bar" id="attention-status"></div>
+
+    <div class="attention-canvas-wrap">
+      <div class="canvas-box">
+        <h4>Self-attention dans l'encodeur</h4>
+        <canvas id="canvas-encoder" width="440" height="300"></canvas>
+      </div>
+      <div class="canvas-box">
+        <h4>Cross-attention decodeur vers encodeur</h4>
+        <canvas id="canvas-flow" width="440" height="300"></canvas>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script src="/static/js/attention.js"></script>
+<script src="/static/js/app.js"></script>
+</body>
+</html>
