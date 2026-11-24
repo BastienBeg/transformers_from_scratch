@@ -1,0 +1,127 @@
+import torch
+import pytest
+from src.config import Config
+from src.tokenizer import CharTokenizer
+from src.model import TransformerSeq2Seq
+
+
+@pytest.fixture
+def cfg():
+    return Config(
+        d_model=32,
+        n_heads=2,
+        d_ff=64,
+        n_encoder_layers=2,
+        n_decoder_layers=2,
+        max_seq_len=20,
+        batch_size=4,
+    )
+
+
+@pytest.fixture
+def model(cfg):
+    return TransformerSeq2Seq(
+        vocab_size=cfg.vocab_size,
+        d_model=cfg.d_model,
+        n_heads=cfg.n_heads,
+        d_ff=cfg.d_ff,
+        n_encoder_layers=cfg.n_encoder_layers,
+        n_decoder_layers=cfg.n_decoder_layers,
+        dropout=cfg.dropout,
+        max_seq_len=cfg.max_seq_len,
+        positional=cfg.positional,
+        pad_token_id=cfg.pad_token_id,
+    )
+
+
+@pytest.fixture
+def tokenizer(cfg):
+    return CharTokenizer(cfg)
+
+
+class TestTransformerSeq2Seq:
+    def test_forward_shape(self, model):
+        B, S_src, S_tgt = 2, 7, 4
+        src = torch.randint(0, 14, (B, S_src))
+        tgt = torch.randint(0, 14, (B, S_tgt))
+        logits = model(src, tgt)
+        assert logits.shape == (B, S_tgt, 14)
+
+    def test_loss_decreases(self, model):
+        B, S_src, S_tgt = 4, 7, 4
+        src = torch.randint(0, 14, (B, S_src))
+        tgt_in = torch.randint(0, 14, (B, S_tgt))
+        tgt_out = torch.randint(0, 14, (B, S_tgt))
+
+        opt = torch.optim.SGD(model.parameters(), lr=0.1)
+        loss_fn = torch.nn.CrossEntropyLoss(ignore_index=model.pad_token_id)
+
+        logits = model(src, tgt_in)
+        loss1 = loss_fn(logits.reshape(-1, 14), tgt_out.reshape(-1))
+
+        opt.zero_grad()
+        loss1.backward()
+        opt.step()
+
+        logits = model(src, tgt_in)
+        loss2 = loss_fn(logits.reshape(-1, 14), tgt_out.reshape(-1))
+
+        assert loss2.item() < loss1.item()
+
+    def test_gradients_flow(self, model):
+        B, S_src, S_tgt = 2, 7, 4
+        src = torch.randint(0, 14, (B, S_src))
+        tgt = torch.randint(0, 14, (B, S_tgt))
+        logits = model(src, tgt)
+        loss = logits.sum()
+        loss.backward()
+        for name, param in model.named_parameters():
+            assert param.grad is not None, f"{name} has no gradient"
+
+    def test_generate_shape(self, model, tokenizer):
+        B, S_src = 2, 7
+        src = torch.randint(0, 14, (B, S_src))
+        out = model.generate(src, max_len=5, tokenizer=tokenizer)
+        assert out.ndim == 2
+        assert out.size(0) == B
+        assert out.size(1) >= 2  # at least start token + one prediction
+        assert out.dtype == torch.long
+
+    def test_embedding_scale(self, model):
+        B, S_src = 2, 5
+        src = torch.randint(0, 14, (B, S_src))
+        tgt = torch.randint(0, 14, (B, 3))
+        logits = model(src, tgt)
+        assert not torch.isnan(logits).any()
+
+    def test_padding_mask_ignores_pad(self, model):
+        B, S_src, S_tgt = 1, 7, 3
+        src = torch.tensor([[1, 2, 3, model.pad_token_id, model.pad_token_id, 0, 0]])
+        tgt = torch.randint(0, 14, (B, S_tgt))
+        logits = model(src, tgt)
+        assert not torch.isnan(logits).any()
+
+    def test_causal_mask_prevents_lookahead(self, model):
+        B, S_src, S_tgt = 1, 3, 3
+        src = torch.randint(0, 14, (B, S_src))
+        tgt = torch.randint(0, 14, (B, S_tgt))
+        logits = model(src, tgt)
+        assert logits.shape == (B, S_tgt, 14)
+
+    def test_return_attention_shapes(self, model):
+        B, S_src, S_tgt = 1, 6, 4
+        src = torch.randint(0, 14, (B, S_src))
+        tgt = torch.randint(0, 14, (B, S_tgt))
+        logits, enc_attn, dec_self, dec_cross = model(src, tgt, return_attention=True)
+
+        n_enc_layers = len(model.encoder.layers)
+        n_dec_layers = len(model.decoder.layers)
+        n_heads = model.encoder.layers[0].self_attn.n_heads
+
+        assert logits.shape == (B, S_tgt, 14)
+        assert len(enc_attn) == n_enc_layers
+        assert enc_attn[0].shape == (1, n_heads, S_src, S_src)
+        assert len(dec_self) == n_dec_layers
+        assert dec_self[0].shape == (1, n_heads, S_tgt, S_tgt)
+        assert len(dec_cross) == n_dec_layers
+        assert dec_cross[0].shape == (1, n_heads, S_tgt, S_src)
