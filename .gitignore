@@ -1,1 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+
+# Notebooks
 notebooks/tmp
+
+# pytest
+.pytest_cache/
+
+# Jupyter
+.ipynb_checkpoints/

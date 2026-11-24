@@ -1,0 +1,285 @@
+{
+  "history": [
+    {
+      "train": {
+        "loss": 2.7670721461375556,
+        "token_accuracy": 0.16082046319752755,
+        "sequence_accuracy": 0.02205584493155281
+      },
+      "eval": {
+        "loss": 1.4217631755204037,
+        "token_accuracy": 0.2069307212383974,
+        "sequence_accuracy": 0.05172413793103448
+      }
+    },
+    {
+      "train": {
+        "loss": 2.3216574407286115,
+        "token_accuracy": 0.2272666562063651,
+        "sequence_accuracy": 0.035930266215776406
+      },
+      "eval": {
+        "loss": 1.3244588806711395,
+        "token_accuracy": 0.22705158882325055,
+        "sequence_accuracy": 0.04040948275862069
+      }
+    },
+    {
+      "train": {
+        "loss": 2.210443429648876,
+        "token_accuracy": 0.2421098858095537,
+        "sequence_accuracy": 0.043959780104665294
+      },
+      "eval": {
+        "loss": 1.2912954461985622,
+        "token_accuracy": 0.23819912508996566,
+        "sequence_accuracy": 0.05118534482758621
+      }
+    },
+    {
+      "train": {
+        "loss": 2.1325780467854605,
+        "token_accuracy": 0.26241303473803135,
+        "sequence_accuracy": 0.05332031251034803
+      },
+      "eval": {
+        "loss": 1.2327501773834229,
+        "token_accuracy": 0.2805967396075673,
+        "sequence_accuracy": 0.078125
+      }
+    },
+    {
+      "train": {
+        "loss": 2.0531993500060506,
+        "token_accuracy": 0.2854987954605187,
+        "sequence_accuracy": 0.07251157409821947
+      },
+      "eval": {
+        "loss": 1.1682903715248765,
+        "token_accuracy": 0.30301932436322604,
+        "sequence_accuracy": 0.09752155172413793
+      }
+    },
+    {
+      "train": {
+        "loss": 1.9698668602440093,
+        "token_accuracy": 0.3095999158369596,
+        "sequence_accuracy": 0.08835358798710836
+      },
+      "eval": {
+        "loss": 1.1480374942565787,
+        "token_accuracy": 0.32485066357671044,
+        "sequence_accuracy": 0.1255387931034483
+      }
+    },
+    {
+      "train": {
+        "loss": 1.9028523315985997,
+        "token_accuracy": 0.3276813069076197,
+        "sequence_accuracy": 0.09574652778812581
+      },
+      "eval": {
+        "loss": 1.083760952127391,
+        "token_accuracy": 0.35277299114413035,
+        "sequence_accuracy": 0.1336206896551724
+      }
+    },
+    {
+      "train": {
+        "loss": 1.8398030483060412,
+        "token_accuracy": 0.3482696437937397,
+        "sequence_accuracy": 0.11908998847421673
+      },
+      "eval": {
+        "loss": 1.050920840995065,
+        "token_accuracy": 0.3788940189375029,
+        "sequence_accuracy": 0.1584051724137931
+      }
+    },
+    {
+      "train": {
+        "loss": 1.7867743463979826,
+        "token_accuracy": 0.36520102330238574,
+        "sequence_accuracy": 0.12486979168736273
+      },
+      "eval": {
+        "loss": 1.0184602233870277,
+        "token_accuracy": 0.3806820715846347,
+        "sequence_accuracy": 0.16109913793103448
+      }
+    },
+    {
+      "train": {
+        "loss": 1.733789485361841,
+        "token_accuracy": 0.3764714942078079,
+        "sequence_accuracy": 0.1379557291770147
+      },
+      "eval": {
+        "loss": 0.9746920790137916,
+        "token_accuracy": 0.4196561653993395,
+        "sequence_accuracy": 0.19989224137931033
+      }
+    },
+    {
+      "train": {
+        "loss": 1.6865629106760025,
+        "token_accuracy": 0.39506762481320784,
+        "sequence_accuracy": 0.1494574652881258
+      },
+      "eval": {
+        "loss": 0.9320381417356688,
+        "token_accuracy": 0.44353545977368286,
+        "sequence_accuracy": 0.22359913793103448
+      }
+    },
+    {
+      "train": {
+        "loss": 1.628074701461527,
+        "token_accuracy": 0.4164308121450417,
+        "sequence_accuracy": 0.1597800926408834
+      },
+      "eval": {
+        "loss": 0.8820579843274479,
+        "token_accuracy": 0.46927476070825713,
+        "sequence_accuracy": 0.23760775862068967
+      }
+    },
+    {
+      "train": {
+        "loss": 1.5642662321527798,
+        "token_accuracy": 0.4442791694108015,
+        "sequence_accuracy": 0.18371672454910973
+      },
+      "eval": {
+        "loss": 0.8108972799161385,
+        "token_accuracy": 0.5262324832898201,
+        "sequence_accuracy": 0.2957974137931034
+      }
+    },
+    {
+      "train": {
+        "loss": 1.462012954056263,
+        "token_accuracy": 0.47945632400950966,
+        "sequence_accuracy": 0.22120949077523416
+      },
+      "eval": {
+        "loss": 0.7048189771072618,
+        "token_accuracy": 0.597432843293954,
+        "sequence_accuracy": 0.3841680350617088
+      }
+    },
+    {
+      "train": {
+        "loss": 1.34130048006773,
+        "token_accuracy": 0.5284737999943967,
+        "sequence_accuracy": 0.26910445611510014
+      },
+      "eval": {
+        "loss": 0.569309029599716,
+        "token_accuracy": 0.691596882344368,
+        "sequence_accuracy": 0.4816810344827586
+      }
+    },
+    {
+      "train": {
+        "loss": 1.1748772085540824,
+        "token_accuracy": 0.5925190329065231,
+        "sequence_accuracy": 0.3389322917080588
+      },
+      "eval": {
+        "loss": 0.41379858746097004,
+        "token_accuracy": 0.7805308134135865,
+        "sequence_accuracy": 0.5872930350617088
+      }
+    },
+    {
+      "train": {
+        "loss": 0.9909611812068356,
+        "token_accuracy": 0.6664460683629684,
+        "sequence_accuracy": 0.4243706597222222
+      },
+      "eval": {
+        "loss": 0.30455071299240505,
+        "token_accuracy": 0.8440627417577741,
+        "sequence_accuracy": 0.6600386563303142
+      }
+    },
+    {
+      "train": {
+        "loss": 0.8042328328722053,
+        "token_accuracy": 0.7280897256906083,
+        "sequence_accuracy": 0.49751880806353355
+      },
+      "eval": {
+        "loss": 0.20602640943152123,
+        "token_accuracy": 0.8919930376005771,
+        "sequence_accuracy": 0.746305418939426
+      }
+    },
+    {
+      "train": {
+        "loss": 0.6293937185158333,
+        "token_accuracy": 0.7905161944079605,
+        "sequence_accuracy": 0.5820095485283269
+      },
+      "eval": {
+        "loss": 0.14633180535045162,
+        "token_accuracy": 0.9103246219827834,
+        "sequence_accuracy": 0.787270799279213
+      }
+    },
+    {
+      "train": {
+        "loss": 0.508522623942958,
+        "token_accuracy": 0.8304765558147835,
+        "sequence_accuracy": 0.6482132524251938
+      },
+      "eval": {
+        "loss": 0.10501062510342433,
+        "token_accuracy": 0.9420176636888213,
+        "sequence_accuracy": 0.8595203890882689
+      }
+    },
+    {
+      "train": {
+        "loss": 0.422974044457078,
+        "token_accuracy": 0.8577476959429755,
+        "sequence_accuracy": 0.6964699075453811
+      },
+      "eval": {
+        "loss": 0.07817768185110442,
+        "token_accuracy": 0.9662558780013185,
+        "sequence_accuracy": 0.9199507390630657
+      }
+    },
+    {
+      "train": {
+        "loss": 0.3673245246625609,
+        "token_accuracy": 0.8777649520598646,
+        "sequence_accuracy": 0.7341507524251938
+      },
+      "eval": {
+        "loss": 0.059246473877433814,
+        "token_accuracy": 0.9760592612450354,
+        "sequence_accuracy": 0.9426228116298544
+      }
+    },
+    {
+      "train": {
+        "loss": 0.3286257643873493,
+        "token_accuracy": 0.8907261202553445,
+        "sequence_accuracy": 0.7584056713514857
+      },
+      "eval": {
+        "loss": 0.04843263224505916,
+        "token_accuracy": 0.9791432837287338,
+        "sequence_accuracy": 0.9528342228511284
+      }
+    }
+  ],
+  "metrics": {
+    "val_loss": 0.04843263224505916,
+    "val_seq_acc": 0.9528342228511284,
+    "val_tok_acc": 0.9791432837287338
+  }
+}

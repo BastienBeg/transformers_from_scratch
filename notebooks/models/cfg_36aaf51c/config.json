@@ -1,0 +1,22 @@
+{
+  "num_digits": 3,
+  "operators": [
+    "+",
+    "-"
+  ],
+  "pad_token": "[PAD]",
+  "d_model": 64,
+  "n_heads": 4,
+  "d_ff": 128,
+  "n_encoder_layers": 3,
+  "n_decoder_layers": 3,
+  "dropout": 0.1,
+  "max_seq_len": 25,
+  "positional": "learned",
+  "batch_size": 64,
+  "learning_rate": 0.001,
+  "n_epochs": 15,
+  "train_size": 30000,
+  "eval_size": 2000,
+  "max_generated_len": 10
+}
