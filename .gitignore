@@ -13,3 +13,7 @@ notebooks/tmp
 
 # Jupyter
 .ipynb_checkpoints/
+# Runs d'entraînement : seul le modèle de démo est versionné
+# (c'est lui que charge la webapp)
+models/*
+!models/cfg_aefc2b62/

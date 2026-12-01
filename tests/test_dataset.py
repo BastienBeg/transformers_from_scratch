@@ -2,7 +2,15 @@ import pytest
 import torch
 from src.config import Config
 from src.tokenizer import CharTokenizer
-from src.dataset import ArithmeticDataset, collate_fn, _eval
+from src.dataset import (
+    PairsDataset,
+    _eval,
+    _op_type,
+    collate_fn,
+    discover_types,
+    generate_balanced_dataset,
+    split_by_type,
+)
 
 
 @pytest.fixture
@@ -15,63 +23,50 @@ def tokenizer(config):
     return CharTokenizer(config)
 
 
-class TestArithmeticDataset:
-    def test_length(self, config):
-        ds = ArithmeticDataset(2, ["+"], 100, seed=0)
-        assert len(ds) == 100
+@pytest.fixture
+def pairs():
+    return generate_balanced_dataset(3, ["+", "-"], size=3000, seed=0)
 
-    def test_format(self, config):
-        ds = ArithmeticDataset(2, ["+"], 10, seed=0)
-        expr, result = ds[0]
-        assert "=" in expr
-        assert result.isdigit()
 
-    def test_addition_positive(self):
-        ds = ArithmeticDataset(2, ["+"], 100, seed=0)
-        for expr, result_str in ds.pairs:
-            a_str, b_str = expr.split("+")
-            a, b = int(a_str), int(b_str[:-1])
-            result = int(result_str)
-            assert a + b == result
+class TestBalancedDataset:
+    def test_results_are_correct(self, pairs):
+        for expr, result in pairs:
+            assert _eval(expr) == int(result)
+            assert int(result) >= 0
 
-    def test_subtraction_non_negative(self):
-        ds = ArithmeticDataset(2, ["-"], 100, seed=0)
-        for expr, result_str in ds.pairs:
-            a_str, b_str = expr.split("-")
-            a, b = int(a_str), int(b_str[:-1])
-            result = int(result_str)
-            assert a >= b and a - b == result
+    def test_no_duplicates(self, pairs):
+        assert len(pairs) == len(set(pairs))
 
-    def test_multi_operator(self, config):
-        ds = ArithmeticDataset(2, ["+", "-"], 100, seed=0)
-        assert len(ds) == 100
+    def test_small_types_are_exhausted_not_repeated(self):
+        # 1D+1D=1D n'a que 55 paires possibles (a + b <= 9)
+        pairs = generate_balanced_dataset(1, ["+"], size=1000, seed=0)
+        small = [p for p in pairs if _op_type(*p) == "1D+1D=1D"]
+        assert len(small) == 55
 
-    def test_two_digit_range(self):
-        ds = ArithmeticDataset(2, ["+"], 500, seed=0)
-        for expr, _ in ds.pairs:
-            a_str, rest = expr.split("+")
-            b_str = rest[:-1]
-            assert 0 <= int(a_str) <= 99
-            assert 0 <= int(b_str) <= 99
+    def test_every_type_is_represented(self, pairs):
+        types = {_op_type(*p) for p in pairs}
+        assert len(types) == len(discover_types(3, ["+", "-"]))
 
-    def test_one_digit_works(self):
-        ds = ArithmeticDataset(1, ["+"], 10, seed=0)
-        for expr, result_str in ds.pairs:
-            a_str, b_str = expr.split("+")
-            a, b = int(a_str), int(b_str[:-1])
-            assert a + b == int(result_str)
+    def test_reproducible_with_seed(self):
+        a = generate_balanced_dataset(2, ["+", "-"], size=500, seed=1)
+        b = generate_balanced_dataset(2, ["+", "-"], size=500, seed=1)
+        assert a == b
 
-    def test_exclude_removes_pairs(self):
-        ds1 = ArithmeticDataset(2, ["+"], 50, seed=0)
-        exclude = set(ds1.pairs[:10])
-        ds2 = ArithmeticDataset(2, ["+"], 50, seed=1, exclude=exclude)
-        for pair in exclude:
-            assert pair not in ds2.pairs
+
+class TestSplitByType:
+    def test_train_val_disjoint(self, pairs):
+        train, val = split_by_type(pairs, train_ratio=0.8, seed=0)
+        assert not set(train) & set(val)
+        assert len(train) + len(val) == len(pairs)
+
+    def test_each_type_in_train(self, pairs):
+        train, _ = split_by_type(pairs, train_ratio=0.8, seed=0)
+        assert {_op_type(*p) for p in train} == {_op_type(*p) for p in pairs}
 
 
 class TestCollateFn:
     def test_shapes(self, config, tokenizer):
-        ds = ArithmeticDataset(2, ["+", "-"], 10, seed=0)
+        ds = PairsDataset(generate_balanced_dataset(2, ["+", "-"], 50, seed=0))
         batch = [ds[i] for i in range(4)]
         src, tgt_in, tgt_out = collate_fn(batch, tokenizer, tokenizer.pad_token_id)
         assert src.ndim == 2
@@ -85,7 +80,7 @@ class TestCollateFn:
         assert tgt_out.dtype == torch.long
 
     def test_targets_are_reversed(self, config, tokenizer):
-        ds = ArithmeticDataset(2, ["+"], 10, seed=0)
+        ds = PairsDataset(generate_balanced_dataset(2, ["+"], 50, seed=0))
         items = [ds[i] for i in range(4)]
         _, tgt_in, tgt_out = collate_fn(items, tokenizer, tokenizer.pad_token_id)
 

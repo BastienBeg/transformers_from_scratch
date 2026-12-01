@@ -1,3 +1,4 @@
+import functools
 import sys
 from pathlib import Path
 
@@ -13,7 +14,7 @@ from pydantic import BaseModel
 from src.model import TransformerSeq2Seq
 from src.config import Config
 from src.tokenizer import CharTokenizer
-from src.model_utils import get_attention, list_runs, load_run, predict
+from src.model_utils import MODELS_DIR, get_attention, list_runs, load_run, predict
 
 app = FastAPI(title="Arithmetic Transformer")
 
@@ -27,16 +28,57 @@ _selected = {"config_id": None, "run_id": None}
 _model_cache = {"model": None, "config": None, "tokenizer": None}
 
 
-def _estimate_params(cfg_dict: dict) -> int:
-    d = cfg_dict
-    dm = d["d_model"]
-    vocab = 14
-    emb = vocab * dm
-    pos = d["max_seq_len"] * dm
-    enc = d["n_encoder_layers"] * (4 * dm * dm + 2 * dm * d["d_ff"])
-    dec = d["n_decoder_layers"] * (8 * dm * dm + 2 * dm * d["d_ff"])
-    out = dm * vocab
-    return emb + pos + enc + dec + out
+_ARCH_PARAMS_CACHE: dict[str, dict] = {}
+
+
+def _compute_real_params(cfg_dict: dict) -> dict:
+    cfg_id = json.dumps(cfg_dict, sort_keys=True)
+    if cfg_id in _ARCH_PARAMS_CACHE:
+        return _ARCH_PARAMS_CACHE[cfg_id]
+
+    cfg = Config(**cfg_dict)
+    dummy = TransformerSeq2Seq(
+        vocab_size=cfg.vocab_size,
+        d_model=cfg.d_model,
+        n_heads=cfg.n_heads,
+        d_ff=cfg.d_ff,
+        n_encoder_layers=cfg.n_encoder_layers,
+        n_decoder_layers=cfg.n_decoder_layers,
+        dropout=cfg.dropout,
+        max_seq_len=cfg.max_seq_len,
+        positional=cfg.positional,
+        pad_token_id=cfg.pad_token_id,
+    )
+
+    n_enc = cfg_dict["n_encoder_layers"]
+    n_dec = cfg_dict["n_decoder_layers"]
+    enc_layers = []
+    for i in range(n_enc):
+        l = dummy.encoder.layers[i]
+        self_attn = sum(p.numel() for p in l.self_attn.parameters())
+        ffn = sum(p.numel() for p in l.ffn.parameters())
+        norms = sum(p.numel() for m in [l.norm1, l.norm2] for p in m.parameters())
+        enc_layers.append({"self_attn": self_attn, "ffn": ffn, "total": self_attn + ffn + norms})
+
+    dec_layers = []
+    for i in range(n_dec):
+        l = dummy.decoder.layers[i]
+        self_attn = sum(p.numel() for p in l.self_attn.parameters())
+        cross_attn = sum(p.numel() for p in l.cross_attn.parameters())
+        ffn = sum(p.numel() for p in l.ffn.parameters())
+        norms = sum(p.numel() for m in [l.norm1, l.norm2, l.norm3] for p in m.parameters())
+        dec_layers.append({"self_attn": self_attn, "cross_attn": cross_attn, "ffn": ffn, "total": self_attn + cross_attn + ffn + norms})
+
+    result = {
+        "embedding": sum(p.numel() for p in dummy.embedding.parameters()),
+        "positional": sum(p.numel() for p in dummy.pos_encoding.parameters()),
+        "encoder": enc_layers,
+        "decoder": dec_layers,
+        "output_proj": sum(p.numel() for p in dummy.output_proj.parameters()),
+        "total": sum(p.numel() for p in dummy.parameters()),
+    }
+    _ARCH_PARAMS_CACHE[cfg_id] = result
+    return result
 
 
 def _load_model(config_id: str, run_id: int):
@@ -62,7 +104,7 @@ def _get_model():
 
 
 def _list_configs() -> list[dict]:
-    models_dir = Path("models")
+    models_dir = MODELS_DIR
     if not models_dir.exists():
         return []
     configs = []
@@ -93,10 +135,11 @@ def _list_configs() -> list[dict]:
             continue
 
         best_run = max(runs, key=lambda r: r["metrics"].get("val_seq_acc", 0))
+        real = _compute_real_params(cfg_dict)
         configs.append({
             "config_id": d.name,
             "config": cfg_dict,
-            "params_estimate": _estimate_params(cfg_dict),
+            "params_estimate": real["total"],
             "best_run_id": best_run["run_id"],
             "metrics": best_run["metrics"],
         })
@@ -119,7 +162,7 @@ async def api_configs():
 
 @app.get("/api/runs")
 async def api_runs():
-    return JSONResponse(list_runs("models"))
+    return JSONResponse(list_runs(MODELS_DIR))
 
 
 @app.get("/api/runs/best")
@@ -168,6 +211,30 @@ async def api_predict(req: PredictRequest):
         return JSONResponse({"error": "no model loaded"}, status_code=503)
     pred = predict(cache["model"], cache["tokenizer"], req.expr, req.max_len)
     return JSONResponse({"expr": req.expr, "prediction": pred})
+
+
+class ArchitectureRequest(BaseModel):
+    config_id: str
+    run_id: int | None = None
+
+
+@app.post("/api/architecture")
+async def api_architecture(req: ArchitectureRequest):
+    configs = _list_configs()
+    match = [c for c in configs if c["config_id"] == req.config_id]
+    if not match:
+        return JSONResponse({"error": "config not found"}, status_code=404)
+    c = match[0]
+    d = c["config"]
+    params = _compute_real_params(d)
+    return JSONResponse({
+        "config_id": req.config_id,
+        "config": d,
+        "params": params,
+        "n_layers": d["n_encoder_layers"],
+        "n_decoder_layers": d["n_decoder_layers"],
+        "n_heads": d["n_heads"],
+    })
 
 
 class AttentionRequest(BaseModel):

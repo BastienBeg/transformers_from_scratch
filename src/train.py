@@ -1,3 +1,4 @@
+import copy
 import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader
@@ -92,8 +93,9 @@ def train(
 ) -> tuple[list[dict], int | None]:
     """Boucle d'entraînement avec early stopping.
 
-    Si *config* et *save_dir* sont fournis, le meilleur checkpoint est
-    sauvegardé automatiquement via ``save_run``.
+    À la fin, le modèle est restauré avec les poids de la meilleure époque
+    (val sequence accuracy). Si *config* et *save_dir* sont fournis, ce
+    checkpoint est sauvegardé via ``save_run`` : un entraînement = un run.
     Retourne ``(history, run_id)``.
     """
     optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate)
@@ -102,6 +104,8 @@ def train(
     history = []
     best_acc = 0.0
     best_epoch = 0
+    best_state = copy.deepcopy(model.state_dict())
+    best_metrics: dict = {}
     run_id = None
 
     for epoch in range(n_epochs):
@@ -129,26 +133,27 @@ def train(
         if is_best:
             best_acc = current_acc
             best_epoch = epoch
-            if config is not None and save_dir is not None:
-                from src.model_utils import save_run
-
-                _, run_id = save_run(
-                    model,
-                    config,
-                    history=history,
-                    metrics={
-                        "val_loss": eval_metrics["loss"],
-                        "val_seq_acc": current_acc,
-                        "val_tok_acc": eval_metrics["token_accuracy"],
-                    },
-                    base_dir=save_dir,
-                )
-
+            best_state = copy.deepcopy(model.state_dict())
+            best_metrics = {
+                "best_epoch": epoch + 1,
+                "val_loss": eval_metrics["loss"],
+                "val_seq_acc": current_acc,
+                "val_tok_acc": eval_metrics["token_accuracy"],
+            }
         elif epoch - best_epoch >= patience:
             print(
                 f"Early stopping at epoch {epoch + 1} "
                 f"(no improvement for {patience} epochs)"
             )
             break
+
+    model.load_state_dict(best_state)
+
+    if config is not None and save_dir is not None and best_metrics:
+        from src.model_utils import save_run
+
+        _, run_id = save_run(
+            model, config, history=history, metrics=best_metrics, base_dir=save_dir
+        )
 
     return history, run_id

@@ -282,6 +282,84 @@ code {
   border-radius: 4px;
 }
 
+/* ── Architecture diagram ── */
+.arch-wrap {
+  position: relative;
+  overflow-x: auto;
+}
+.arch-svg {
+  display: block;
+  margin: 0 auto;
+  max-width: 100%;
+  height: auto;
+}
+.arch-tooltip {
+  position: fixed;
+  background: #1a1a2e;
+  color: #e0e0f0;
+  font-size: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+  max-width: 220px;
+  line-height: 1.4;
+  z-index: 10;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+}
+.arch-tooltip.visible { opacity: 1; }
+.arch-tooltip .tt-title {
+  font-weight: 600;
+  color: #f0f0ff;
+  margin-bottom: 0.2rem;
+}
+.arch-tooltip .tt-detail {
+  color: #9ca3cf;
+  font-size: 0.7rem;
+}
+
+.arch-legend {
+  display: flex;
+  gap: 1.2rem;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 0.75rem;
+}
+.arch-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.75rem;
+  color: #6b7280;
+}
+.arch-legend-item .swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.arch-block {
+  transition: opacity 0.4s ease, transform 0.4s ease;
+}
+.arch-block.enter {
+  animation: arch-fade-in 0.5s ease forwards;
+}
+@keyframes arch-fade-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Pulse animation on flow arrows */
+.arch-pulse {
+  animation: arch-pulse-anim 2s ease-in-out infinite;
+  stroke-dasharray: 4 6;
+}
+@keyframes arch-pulse-anim {
+  0%   { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: -20; }
+}
+
 /* ── Responsive ── */
 @media (max-width: 700px) {
   main { padding: 0.75rem; }

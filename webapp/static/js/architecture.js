@@ -207,7 +207,7 @@ function drawArchitecture() {
 
   // ── Column labels ──
   svg.appendChild(txt(ENC_X + BLOCK_W/2, LABEL_Y, "Encodeur", "11px", "#6b7280", "middle", "bold"));
-  svg.appendChild(txt(DEC_X + BLOCK_W/2, LABEL_Y, "Decodeur", "11px", "#6b7280", "middle", "bold"));
+  svg.appendChild(txt(DEC_X + BLOCK_W/2, LABEL_Y, "Décodeur", "11px", "#6b7280", "middle", "bold"));
 
   // ── Row 0: tokens (centered) ──
   var chipW = 24, chipH = 20, chipGap = 3;
@@ -228,13 +228,13 @@ function drawArchitecture() {
     svg.appendChild(chip(tgtRowX + i * (chipW + chipGap), rowY(0), chipW, chipH, t, 0.05 + i*0.03));
   });
   // Captions under each token row
-  svg.appendChild(txt(ENC_X + BLOCK_W/2, rowY(0) + chipH + 6, "sequence source", "9px", "#9ca3af", "middle"));
-  svg.appendChild(txt(DEC_X + BLOCK_W/2, rowY(0) + chipH + 6, "cible decalee (LSB d'abord) \u2192 200", "9px", "#9ca3af", "middle"));
+  svg.appendChild(txt(ENC_X + BLOCK_W/2, rowY(0) + chipH + 6, "séquence source", "9px", "#9ca3af", "middle"));
+  svg.appendChild(txt(DEC_X + BLOCK_W/2, rowY(0) + chipH + 6, "cible décalée (LSB d'abord) \u2192 200", "9px", "#9ca3af", "middle"));
 
   // ── Row 1: embedding ──
-  var embInfo = ["Embedding + Positional", "Poids partages. " + params.embedding + " + " + params.positional + " params"];
-  svg.appendChild(block(ENC_X, rowY(1), BLOCK_W, BLOCK_H, "Embedding + Pos", "poids partages", "#374151", 0.3, embInfo));
-  svg.appendChild(block(DEC_X, rowY(1), BLOCK_W, BLOCK_H, "Embedding + Pos", "poids partages", "#374151", 0.3, embInfo));
+  var embInfo = ["Embedding + Positional", "Poids partagés. " + params.embedding + " + " + params.positional + " params"];
+  svg.appendChild(block(ENC_X, rowY(1), BLOCK_W, BLOCK_H, "Embedding + Pos", "poids partagés", "#374151", 0.3, embInfo));
+  svg.appendChild(block(DEC_X, rowY(1), BLOCK_W, BLOCK_H, "Embedding + Pos", "poids partagés", "#374151", 0.3, embInfo));
 
   var vArrowsEnc = [];
   var vArrowsDec = [];
@@ -255,8 +255,8 @@ function drawArchitecture() {
     encIdxList.push(idx);
     var ly = encLayerY(ei);
     var p = params.encoder[idx];
-    var info = ["Couche encodeur " + (idx+1), p.total + " params. Self-attn: " + p.self_attn + ", FFN: " + p.ffn, idx];
-    svg.appendChild(block(ENC_X, ly, BLOCK_W, BLOCK_H, "Self-Attn -> FFN", h + " tetes -> FFN " + dff, "#6366f1", 0.5 + ei*0.08, info));
+    var info = ["Couche de l'encodeur " + (idx+1), p.total + " params. Self-attn: " + p.self_attn + ", FFN: " + p.ffn, idx];
+    svg.appendChild(block(ENC_X, ly, BLOCK_W, BLOCK_H, "Self-Attn -> FFN", h + " têtes → FFN " + dff, "#6366f1", 0.5 + ei*0.08, info));
     var rLow = (ei === 0) ? 1 : (1 + ei);
     var rHigh = 2 + ei;
     addVArrow(ENC_X + BLOCK_W/2, rowY(rLow), rowY(rHigh) + BLOCK_H);
@@ -273,8 +273,8 @@ function drawArchitecture() {
 
   // Memory block
   var memY = rowY(2 + visEnc);
-  var memInfo = ["Sortie encodeur (memory)", "Forme: (B, S, " + dm + "). Transmise au decodeur en K, V"];
-  svg.appendChild(block(ENC_X, memY, BLOCK_W, BLOCK_H, "Memory (sortie)", "K, V pour decodeur", "#f59e0b", 0.7, memInfo));
+  var memInfo = ["Sortie encodeur (memory)", "Forme: (B, S, " + dm + "). Transmise au décodeur en K, V"];
+  svg.appendChild(block(ENC_X, memY, BLOCK_W, BLOCK_H, "Memory (sortie)", "K, V pour le décodeur", "#f59e0b", 0.7, memInfo));
   addVArrow(ENC_X + BLOCK_W/2, rowY(1 + visEnc), rowY(2 + visEnc) + BLOCK_H);
 
   // ── Decoder layers ──
@@ -284,8 +284,8 @@ function drawArchitecture() {
     if (di === visDec - 1 && nDec > maxVis) idx2 = nDec - 1;
     var ly2 = decLayerY(di);
     var p2 = params.decoder[idx2];
-    var info2 = ["Couche decodeur " + (idx2+1), p2.total + " params", idx2];
-    svg.appendChild(block(DEC_X, ly2, BLOCK_W, BLOCK_H, "Self+Cross -> FFN", h + " tetes -> cross -> FFN " + dff, "#10b981", 0.55 + di*0.08, info2));
+    var info2 = ["Couche du décodeur " + (idx2+1), p2.total + " params", idx2];
+    svg.appendChild(block(DEC_X, ly2, BLOCK_W, BLOCK_H, "Self+Cross -> FFN", h + " têtes → cross → FFN " + dff, "#10b981", 0.55 + di*0.08, info2));
     var rLow = (di === 0) ? 1 : (1 + di);
     var rHigh = 2 + di;
     vArrowsDec.push({x: DEC_X + BLOCK_W/2, y1: rowY(rLow), y2: rowY(rHigh) + BLOCK_H});
@@ -315,7 +315,7 @@ function drawArchitecture() {
   predG.appendChild(rrect(DEC_X + BLOCK_W/2 - 14, predY, 28, 22, 4, "#374151", "#6b7280", 1));
   predG.appendChild(txt(DEC_X + BLOCK_W/2, predY + 11, "2", "13px", "#e0e0f0", "middle", "bold"));
   // Label to the left of the chip (right side is reserved for the loop)
-  predG.appendChild(txt(DEC_X + BLOCK_W/2 - 20, predY + 11, "token predit", "9px", "#9ca3af", "end"));
+  predG.appendChild(txt(DEC_X + BLOCK_W/2 - 20, predY + 11, "token prédit", "9px", "#9ca3af", "end"));
   svg.appendChild(predG);
   // Arrow from Linear to this token
   vArrowsDec.push({x: DEC_X + BLOCK_W/2, y1: rowY(2 + visDec), y2: predY + 22});
@@ -352,7 +352,7 @@ function drawArchitecture() {
   aPoly.setAttribute("fill", "#6366f1");
   loopG.appendChild(aPoly);
   // Etiquette au-dessus du segment haut
-  loopG.appendChild(txt((chipRight + loopRightX) / 2, predMidY - 7, "reinjection", "9px", "#6366f1", "middle"));
+  loopG.appendChild(txt((chipRight + loopRightX) / 2, predMidY - 7, "réinjection", "9px", "#6366f1", "middle"));
   svg.appendChild(loopG);
 
   // ── Draw vertical arrows ──

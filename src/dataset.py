@@ -16,80 +16,14 @@ def _eval(expr: str) -> int:
     return a - b
 
 
-class ArithmeticDataset(Dataset):
-    """Génération d'opérations aléatoires (addition/soustraction).
+class PairsDataset(Dataset):
+    """Enveloppe une liste de paires ``(expression, résultat)`` pour un DataLoader."""
 
-    Si ``balanced=True``, répartit uniformément le budget entre les
-    différentes longueurs de résultat (1-digit, 2-digit, …).
-    """
-
-    def __init__(
-        self,
-        num_digits: int,
-        operators: list[str],
-        size: int,
-        seed: int = 42,
-        exclude: set[tuple[str, str]] | None = None,
-        balanced: bool = False,
-    ):
-        self.num_digits = num_digits
-        self.operators = operators
-        self.size = size
-        self.balanced = balanced
-        if exclude is None:
-            exclude = set()
-        self.pairs: list[tuple[str, str]] = []
-        low = 0
-        high = 10**num_digits - 1
-
-        if balanced:
-            max_result_digits = num_digits + 1
-            per_bucket = size // max_result_digits
-            for target_len in range(1, max_result_digits + 1):
-                self._fill_bucket(
-                    target_len, per_bucket, operators, low, high, exclude,
-                    seed + target_len,
-                )
-            remaining = size - len(self.pairs)
-            if remaining > 0:
-                self._fill_any(remaining, operators, low, high, exclude, seed + 99)
-        else:
-            self._fill_any(size, operators, low, high, exclude, seed)
-
-    def _fill_bucket(self, target_len, count, operators, low, high, exclude, seed):
-        rng = random.Random(seed)
-        target = len(self.pairs) + count
-        attempts = 0
-        while len(self.pairs) < target and attempts < count * 50:
-            attempts += 1
-            op = rng.choice(operators)
-            a = rng.randint(low, high)
-            b = rng.randint(low, high)
-            if op == "-" and a < b:
-                a, b = b, a
-            expr = f"{a}{op}{b}="
-            result = str(_eval(expr))
-            pair = (expr, result)
-            if pair not in exclude and len(result) == target_len:
-                self.pairs.append(pair)
-
-    def _fill_any(self, count, operators, low, high, exclude, seed):
-        rng = random.Random(seed)
-        target = min(len(self.pairs) + count, self.size)
-        while len(self.pairs) < target:
-            op = rng.choice(operators)
-            a = rng.randint(low, high)
-            b = rng.randint(low, high)
-            if op == "-" and a < b:
-                a, b = b, a
-            expr = f"{a}{op}{b}="
-            result = str(_eval(expr))
-            pair = (expr, result)
-            if pair not in exclude:
-                self.pairs.append(pair)
+    def __init__(self, pairs: list[tuple[str, str]]):
+        self.pairs = pairs
 
     def __len__(self) -> int:
-        return self.size
+        return len(self.pairs)
 
     def __getitem__(self, idx: int) -> tuple[str, str]:
         return self.pairs[idx]
@@ -190,6 +124,11 @@ def generate_balanced_dataset(
 
     Utile pour éviter que le modèle apprenne des biais de distribution
     (ex : toujours répondre « sans retenue » parce que c'est majoritaire).
+
+    Les paires sont **uniques** : un type dont l'espace est plus petit que le
+    budget (ex : ``1D+1D=1D``, 55 paires possibles) est simplement épuisé.
+    Sans cette déduplication, ``split_by_type`` mettrait les mêmes opérations
+    en train et en validation.
     """
     types = discover_types(num_digits, operators)
     num_types = len(types)
@@ -200,7 +139,7 @@ def generate_balanced_dataset(
         a_min, a_max = _digit_range(a_digits)
         b_min, b_max = _digit_range(b_digits)
         rng = random.Random(f"{seed}_{a_digits}{op}{b_digits}={r_digits}")
-        count = 0
+        seen: set[tuple[str, str]] = set()
         attempts = 0
         max_attempts = per_type * 100
 
@@ -211,7 +150,7 @@ def generate_balanced_dataset(
             gen_a_min, gen_a_max = a_min, a_max
             gen_b_min, gen_b_max = b_min, b_max
 
-        while count < per_type and attempts < max_attempts:
+        while len(seen) < per_type and attempts < max_attempts:
             attempts += 1
             a = rng.randint(gen_a_min, gen_a_max)
             b = rng.randint(gen_b_min, gen_b_max)
@@ -220,9 +159,11 @@ def generate_balanced_dataset(
             result = a + b if op == "+" else a - b
             if len(str(result)) != r_digits:
                 continue
-            expr = f"{a}{op}{b}="
-            pairs.append((expr, str(result)))
-            count += 1
+            pair = (f"{a}{op}{b}=", str(result))
+            if pair in seen:
+                continue
+            seen.add(pair)
+            pairs.append(pair)
 
     return pairs
 

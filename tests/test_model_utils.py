@@ -6,8 +6,6 @@ from src.config import Config
 from src.tokenizer import CharTokenizer
 from src.model import TransformerSeq2Seq
 from src.model_utils import (
-    save_model,
-    load_model,
     predict,
     predict_batch,
     evaluate_pairs,
@@ -54,35 +52,23 @@ def tokenizer(cfg):
 
 
 # ────────────────────────────────────────
-#  Ancienne API (compatibilité)
+#  Rechargement d'un run
 # ────────────────────────────────────────
 
 
-class TestModelUtils:
-    def test_save_and_load_roundtrip(self, model, cfg, tmp_path):
-        path = tmp_path / "model.pt"
-        save_model(model, cfg, path)
-        loaded_model, loaded_cfg = load_model(path, TransformerSeq2Seq)
-        assert loaded_cfg.d_model == cfg.d_model
-        assert loaded_cfg.n_heads == cfg.n_heads
-        for p1, p2 in zip(model.parameters(), loaded_model.parameters()):
-            assert torch.allclose(p1, p2)
-
-    def test_load_on_device(self, model, cfg, tmp_path):
-        path = tmp_path / "model.pt"
-        save_model(model, cfg, path)
-        loaded, _ = load_model(path, TransformerSeq2Seq, device=torch.device("cpu"))
+class TestLoadedRun:
+    def test_load_on_device_is_eval(self, model, cfg, tmp_path):
+        config_id, run_id = save_run(model, cfg, base_dir=tmp_path)
+        loaded, _, _ = load_run(
+            config_id, run_id, TransformerSeq2Seq,
+            device=torch.device("cpu"), base_dir=tmp_path,
+        )
         assert next(loaded.parameters()).device.type == "cpu"
-
-    def test_save_creates_directory(self, model, cfg, tmp_path):
-        path = tmp_path / "subdir" / "model.pt"
-        save_model(model, cfg, path)
-        assert path.exists()
+        assert not loaded.training
 
     def test_loaded_model_generates(self, model, cfg, tmp_path, tokenizer):
-        path = tmp_path / "model.pt"
-        save_model(model, cfg, path)
-        loaded, _ = load_model(path, TransformerSeq2Seq)
+        config_id, run_id = save_run(model, cfg, base_dir=tmp_path)
+        loaded, _, _ = load_run(config_id, run_id, TransformerSeq2Seq, base_dir=tmp_path)
         src = torch.randint(0, cfg.vocab_size, (1, 5))
         out = loaded.generate(src, max_len=3, tokenizer=tokenizer)
         assert out.size(0) == 1
@@ -90,7 +76,7 @@ class TestModelUtils:
 
 
 # ────────────────────────────────────────
-#  Nouvelles fonctions — Prédiction
+#  Prédiction
 # ────────────────────────────────────────
 
 
@@ -98,6 +84,15 @@ class TestPredict:
     def test_predict_returns_string(self, model, tokenizer):
         pred = predict(model, tokenizer, "1+2=")
         assert isinstance(pred, str)
+
+    def test_predict_keeps_leading_zero(self, model, tokenizer, monkeypatch):
+        """Une sortie « 390 » (LSB-first) se lit « 093 » : c'est une erreur,
+        elle ne doit pas être normalisée en « 93 »."""
+        ids = tokenizer.encode("=390") + [tokenizer.pad_token_id]
+        monkeypatch.setattr(
+            model, "generate", lambda src, max_len, tokenizer: torch.tensor([ids])
+        )
+        assert predict(model, tokenizer, "54+39=") == "093"
 
     def test_predict_batch(self, model, tokenizer):
         preds = predict_batch(model, tokenizer, ["1+2=", "5+3="], max_len=5)

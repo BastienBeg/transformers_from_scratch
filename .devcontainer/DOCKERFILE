@@ -19,3 +19,6 @@ RUN pip install --no-cache-dir -U pip && \
 # 2. Installation du reste des dépendances
 COPY requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir -r /tmp/requirements.txt
+
+COPY webapp/requirements-web.txt /tmp/requirements-web.txt
+RUN pip install --no-cache-dir -r /tmp/requirements-web.txt

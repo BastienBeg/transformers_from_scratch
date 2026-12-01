@@ -33,7 +33,7 @@ function loadConfigs() {
           "<td>" + c.config.n_heads + "</td>" +
           "<td>" + params + "</td>" +
           "<td class='metric-val " + accClass + "'>" + accPct + "%</td>" +
-          "<td><button class='select-btn' data-cid='" + c.config_id + "' data-rid='" + c.best_run_id + "'>Selectionner</button></td>";
+          "<td><button class='select-btn' data-cid='" + c.config_id + "' data-rid='" + c.best_run_id + "'>Sélectionner</button></td>";
         tbody.appendChild(tr);
       });
 
@@ -50,7 +50,7 @@ function loadConfigs() {
       }
     })
     .catch(function() {
-      document.getElementById("model-indicator").innerHTML = '<span class="error">Erreur chargement modeles</span>';
+      document.getElementById("model-indicator").innerHTML = '<span class="error">Erreur de chargement des modèles</span>';
     });
 }
 
@@ -65,13 +65,16 @@ function selectModel(configId, runId) {
     body: JSON.stringify({ config_id: configId, run_id: runId }),
   })
     .then(function(r) { return r.json(); })
-    .then(function(data) {
-      if (data.error) throw new Error(data.error);
-      selectedConfig = { config_id: configId, run_id: runId };
-      document.getElementById("model-indicator").innerHTML =
-        '<span class="badge">actif</span> ' + configId + '/run_' + String(runId).padStart(3, "0");
+.then(function(data) {
+        if (data.error) throw new Error(data.error);
+        selectedConfig = { config_id: configId, run_id: runId };
+        document.getElementById("model-indicator").innerHTML =
+          '<span class="badge">actif</span> ' + configId + '/run_' + String(runId).padStart(3, "0");
 
-      // Update table active row
+        // Draw architecture diagram
+        loadArchitecture(configId, runId);
+
+        // Update table active row
       document.querySelectorAll("#config-tbody tr").forEach(function(tr) { tr.classList.remove("active"); });
       var activeBtn = document.querySelector(".select-btn[data-cid='" + configId + "']");
       if (activeBtn) {
@@ -93,12 +96,12 @@ function selectModel(configId, runId) {
 function validateExpr(expr) {
   if (!expr) return "Saisis une expression";
   if (!expr.endsWith("=")) return "L'expression doit se terminer par =";
-  if (!VALID_CHARS.test(expr)) return "Caracteres autorises : 0-9, +, -, =";
+  if (!VALID_CHARS.test(expr)) return "Caractères autorisés : 0-9, +, -, =";
   // Compter le nombre de chiffres
   var parts = expr.slice(0, -1).split(/[+\-]/);
-  if (parts.length > 2) return "Une seule operation a la fois";
+  if (parts.length > 2) return "Une seule opération à la fois";
   if (parts.length === 2) {
-    if (parts[0].length > 3 || parts[1].length > 3) return "Maximum 3 chiffres par operande";
+    if (parts[0].length > 3 || parts[1].length > 3) return "Maximum 3 chiffres par opérande";
   }
   return null;
 }
@@ -194,7 +197,7 @@ function loadAttention(expr) {
       for (var h = 0; h < data.n_heads; h++) {
         var opt = document.createElement("option");
         opt.value = h;
-        opt.textContent = "Tete " + h;
+        opt.textContent = "Tête " + h;
         headSel.appendChild(opt);
       }
       headSel.value = 0;
@@ -217,7 +220,7 @@ function renderAttention() {
   drawHeatmap(
     document.getElementById("canvas-encoder"),
     data.encoder[l][h], data.src_tokens, data.src_tokens,
-    "Encoder self-attention (couche " + l + ", tete " + h + ")"
+    "Self-attention de l'encodeur (couche " + l + ", tête " + h + ")"
   );
 
   drawFlow(

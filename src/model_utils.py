@@ -9,6 +9,12 @@ import torch
 from collections import Counter
 from pathlib import Path
 
+from src.dataset import _eval, _op_type
+
+# Répertoire des runs, résolu depuis la racine du dépôt (indépendant du cwd :
+# le notebook et la webapp écrivent/lisent au même endroit).
+MODELS_DIR = Path(__file__).resolve().parent.parent / "models"
+
 
 # ── Prédiction ──
 
@@ -21,8 +27,9 @@ def predict(
     out = model.generate(src, max_len=max_len, tokenizer=tokenizer)
     decoded = tokenizer.decode(out[0].tolist())
     pred = decoded.replace("=", "").replace("[PAD]", "").strip()
-    pred = pred[::-1].lstrip("0") or "0"
-    return pred
+    # Sortie brute (remise dans l'ordre) : un zéro de tête parasite
+    # (« 093 ») doit compter comme une erreur, pas être effacé.
+    return pred[::-1]
 
 
 def predict_batch(
@@ -32,14 +39,6 @@ def predict_batch(
 
 
 # ── Évaluation par paires ──
-
-
-def _type_key(expr: str, expected: str) -> str:
-    e = expr.rstrip("=")
-    op_idx = max(e.find("+"), e.find("-"))
-    a, b = e[:op_idx], e[op_idx + 1 :]
-    op = e[op_idx]
-    return f"{len(a)}D{op}{len(b)}D={len(expected)}D"
 
 
 def evaluate_pairs(
@@ -62,7 +61,7 @@ def evaluate_pairs(
                 "expected": expected,
                 "predicted": pred,
                 "correct": correct,
-                "type_key": _type_key(expr, expected),
+                "type_key": _op_type(expr, expected),
             }
         )
     return results
@@ -126,7 +125,7 @@ def generate_tricky_pairs(
     """Génère des opérations « tordues » : retenues, zéros, emprunts, limites.
 
     Inclut des templates comme ``{hi - 1}+1=`` (retenue max),
-    ``10{'0'*(n-1)}-1=`` (emprunt max), etc.
+    ``1{'0'*(n-1)}-1=`` (emprunt max), etc.
     """
     rng = random.Random(seed)
     pairs: list[tuple[str, str]] = []
@@ -144,7 +143,7 @@ def generate_tricky_pairs(
         ]
     if sub:
         templates += [
-            f"10{'0' * (num_digits - 1)}-1=",
+            f"1{'0' * (num_digits - 1)}-1=",
         ]
 
     for t in templates:
@@ -170,14 +169,6 @@ def generate_tricky_pairs(
 
     return pairs[:n]
 
-
-def _eval(expr: str) -> int:
-    expr = expr.rstrip("=")
-    op_idx = max(expr.find("+"), expr.find("-"))
-    a = int(expr[:op_idx])
-    op = expr[op_idx]
-    b = int(expr[op_idx + 1 :])
-    return a + b if op == "+" else a - b
 
 
 # ── Extraction d'attention ──
@@ -257,7 +248,7 @@ def save_run(
     config,
     history: list | None = None,
     metrics: dict | None = None,
-    base_dir: str | Path = "models",
+    base_dir: str | Path = MODELS_DIR,
 ) -> tuple[str, int]:
     """Sauvegarde model + config + résultats dans ``models/{config_id}/run_{id:03d}/``.
 
@@ -305,7 +296,7 @@ def load_run(
     run_id: int,
     model_cls: type,
     device: torch.device | None = None,
-    base_dir: str | Path = "models",
+    base_dir: str | Path = MODELS_DIR,
 ) -> tuple[torch.nn.Module, object, dict]:
     """Charge ``models/{config_id}/run_{run_id:03d}/``.
 
@@ -336,8 +327,7 @@ def load_run(
     model.load_state_dict(checkpoint["model_state_dict"])
     if device is not None:
         model = model.to(device)
-    else:
-        model.eval()
+    model.eval()
 
     results = {}
     results_path = run_dir / "results.json"
@@ -349,7 +339,7 @@ def load_run(
 
 
 def list_runs(
-    base_dir: str | Path = "models",
+    base_dir: str | Path = MODELS_DIR,
 ) -> list[tuple[str, int, dict]]:
     """Liste tous les runs disponibles : ``[(config_id, run_id, metrics), …]``."""
     base_dir = Path(base_dir)
@@ -381,7 +371,7 @@ def load_best_run(
     model_cls: type,
     metric: str = "val_seq_acc",
     device: torch.device | None = None,
-    base_dir: str | Path = "models",
+    base_dir: str | Path = MODELS_DIR,
 ) -> tuple[torch.nn.Module, object, dict, str, int]:
     """Charge le run avec la meilleure métrique, toutes configs confondues.
 
@@ -412,7 +402,7 @@ def load_best_run(
 def load_latest_run(
     model_cls: type,
     device: torch.device | None = None,
-    base_dir: str | Path = "models",
+    base_dir: str | Path = MODELS_DIR,
 ) -> tuple[torch.nn.Module, object, dict, str, int]:
     """Charge le dernier run (ID max) toutes configs confondues."""
     runs = list_runs(base_dir)
@@ -423,40 +413,3 @@ def load_latest_run(
     config_id, run_id = best_entry[0], best_entry[1]
     model, config, results = load_run(config_id, run_id, model_cls, device, base_dir)
     return model, config, results, config_id, run_id
-
-
-# ── Ancienne API (compatibilité) ──
-
-
-def save_model(model: torch.nn.Module, config, path: str | Path) -> None:
-    """Sauvegarde dans un fichier ``.pt`` unique (ancienne API)."""
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    torch.save({"model_state_dict": model.state_dict(), "config": config}, path)
-
-
-def load_model(
-    path: str | Path, model_cls: type, tokenizer=None, device=None
-):
-    """Charge depuis un fichier ``.pt`` (ancienne API)."""
-    path = Path(path)
-    checkpoint = torch.load(path, map_location="cpu", weights_only=False)
-    config = checkpoint["config"]
-    model = model_cls(
-        vocab_size=config.vocab_size,
-        d_model=config.d_model,
-        n_heads=config.n_heads,
-        d_ff=config.d_ff,
-        n_encoder_layers=config.n_encoder_layers,
-        n_decoder_layers=config.n_decoder_layers,
-        dropout=config.dropout,
-        max_seq_len=config.max_seq_len,
-        positional=config.positional,
-        pad_token_id=config.pad_token_id,
-    )
-    model.load_state_dict(checkpoint["model_state_dict"])
-    if device is not None:
-        model = model.to(device)
-    else:
-        model.eval()
-    return model, config

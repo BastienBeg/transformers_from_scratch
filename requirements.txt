@@ -1,20 +1,14 @@
-# Hugging Face
-transformers
-datasets
-accelerate
-evaluate
-safetensors
-tokenizers
+# PyTorch CPU (évite de télécharger la version CUDA, ~2 Go)
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch>=2.2
 
-# Notebook & Data Science
-ipykernel
-jupyterlab
+# Projet (src/, notebook d'entraînement, scripts)
+numpy
 matplotlib
-seaborn
-tqdm
-ipywidgets
-scikit-learn
-scipy
+jupyterlab
+ipykernel
+pytest
 
-# NLP
-sentence_transformers
+# Notebook pédagogique (exemples avec des modèles pré-entraînés)
+transformers
+sentence-transformers

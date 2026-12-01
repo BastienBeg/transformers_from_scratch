@@ -3,12 +3,13 @@
 function drawHeatmap(canvas, matrix, rowLabels, colLabels, title) {
   var ctx = canvas.getContext("2d");
   var dpr = window.devicePixelRatio || 1;
-  // Use fixed canvas attribute dimensions, never clientWidth/clientHeight
-  var W = canvas.getAttribute("width") - 0;
-  var H = canvas.getAttribute("height") - 0;
+  var W = parseInt(canvas.getAttribute("data-w")) || 440;
+  var H = parseInt(canvas.getAttribute("data-h")) || 300;
   canvas.width = W * dpr;
   canvas.height = H * dpr;
-  ctx.scale(dpr, dpr);
+  canvas.style.width = W + "px";
+  canvas.style.height = H + "px";
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
   var rows = matrix.length;
   var cols = matrix[0].length;
@@ -85,12 +86,13 @@ function heatColor(v) {
 function drawFlow(canvas, cross, srcTokens, tgtTokens, layer, head) {
   var ctx = canvas.getContext("2d");
   var dpr = window.devicePixelRatio || 1;
-  // Use fixed canvas attribute dimensions
-  var W = parseInt(canvas.getAttribute("width"));
-  var H = parseInt(canvas.getAttribute("height"));
+  var W = parseInt(canvas.getAttribute("data-w")) || 440;
+  var H = parseInt(canvas.getAttribute("data-h")) || 300;
   canvas.width = W * dpr;
   canvas.height = H * dpr;
-  ctx.scale(dpr, dpr);
+  canvas.style.width = W + "px";
+  canvas.style.height = H + "px";
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
   // Fill white background
   ctx.fillStyle = "#ffffff";
@@ -101,7 +103,7 @@ function drawFlow(canvas, cross, srcTokens, tgtTokens, layer, head) {
   ctx.font = "12px system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
-  ctx.fillText("Flux d'attention decodeur -> encodeur", W / 2, 8);
+  ctx.fillText("Flux d'attention décodeur → encodeur", W / 2, 8);
 
   // Build display tokens: skip "=" start, reverse (LSB -> MSB)
   var tgtDisplay = [];
@@ -191,7 +193,7 @@ function drawFlow(canvas, cross, srcTokens, tgtTokens, layer, head) {
   ctx.textBaseline = "bottom";
   ctx.fillText("entree", W / 2, ySrc - size / 2 - 4);
   ctx.textBaseline = "top";
-  ctx.fillText("resultat", W / 2, yTgt + size / 2 + 4);
+  ctx.fillText("résultat", W / 2, yTgt + size / 2 + 4);
 }
 
 function rrect(ctx, x, y, w, h, r) {

@@ -1,0 +1,6 @@
+.git
+.devcontainer
+notebooks
+docs
+**/__pycache__
+models/_*

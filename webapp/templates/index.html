@@ -4,27 +4,61 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Arithmetic Transformer</title>
-<link rel="stylesheet" href="/static/css/style.css">
+<link rel="stylesheet" href="/static/css/style.css?v=4">
 </head>
 <body>
 
 <header>
   <h1>Arithmetic Transformer</h1>
-  <p>Transformer seq2seq from scratch en PyTorch, entraine sur des additions et soustractions jusqu'a 3 chiffres.</p>
+  <p>Transformer seq2seq from scratch en PyTorch, entraîné sur des additions et soustractions jusqu'à 3 chiffres.</p>
   <div class="model-indicator" id="model-indicator">
-    <span style="color:#9ca3cf">Chargement des modeles...</span>
+    <span style="color:#9ca3cf">Chargement des modèles...</span>
   </div>
 </header>
 
 <main>
 
-  <!-- Modeles -->
+  <!-- Architecture -->
   <section>
-    <div class="section-title">Modeles entrainees</div>
+    <div class="section-title">Architecture du modèle</div>
     <div class="section-desc">
-      Chaque configuration a ete entrainee plusieurs fois. Seul le meilleur run
-      de chaque config est affiche. Clique sur <strong>Selectionner</strong>
-      pour choisir le modele utilise ensuite.
+      Schéma adaptatif généré à partir de la configuration du modèle sélectionné.
+      Survole un bloc pour voir ses paramètres. Clique sur un bloc d'attention
+      pour ouvrir la visualisation correspondante.
+    </div>
+    <div class="arch-wrap">
+      <svg id="arch-svg" class="arch-svg" viewBox="0 0 500 260" width="100%"></svg>
+    </div>
+    <div class="arch-tooltip" id="arch-tooltip">
+      <div class="tt-title">Bloc</div>
+      <div class="tt-detail">Détail</div>
+    </div>
+    <div class="arch-legend">
+      <div class="arch-legend-item">
+        <span class="swatch" style="background:#6366f1"></span> Encodeur (self-attention)
+      </div>
+      <div class="arch-legend-item">
+        <span class="swatch" style="background:#10b981"></span> Décodeur (self + cross)
+      </div>
+      <div class="arch-legend-item">
+        <span class="swatch" style="background:#f59e0b"></span> Flux cross-attention
+      </div>
+      <div class="arch-legend-item">
+        <span class="swatch" style="background:#374151"></span> Embedding / Projection
+      </div>
+    </div>
+    <div style="text-align:center;margin-top:0.6rem;font-size:0.78rem;color:#9ca3af">
+      d_model = <span id="arch-dmodel">?</span> &middot; têtes = <span id="arch-heads">?</span> &middot;
+      ff_dim = <span id="arch-ff">?</span> &middot; param total = <span id="arch-params">?</span>k
+    </div>
+  </section>
+
+  <!-- Modèles -->
+  <section>
+    <div class="section-title">Modèles entraînés</div>
+    <div class="section-desc">
+      Seul le meilleur run de chaque configuration est affiché.
+      Clique sur <strong>Sélectionner</strong> pour choisir le modèle utilisé ensuite.
     </div>
     <div class="model-table-wrap">
       <table class="model-table">
@@ -34,7 +68,7 @@
             <th>Data</th>
             <th>d_model</th>
             <th>Layers</th>
-            <th>Tetes</th>
+            <th>Têtes</th>
             <th>Params</th>
             <th>Accuracy</th>
             <th></th>
@@ -49,10 +83,10 @@
 
   <!-- Playground -->
   <section>
-    <div class="section-title">Tester le modele</div>
+    <div class="section-title">Tester le modèle</div>
     <div class="section-desc">
-      Saisis une operation (ex: <code>199+1=</code>). Le modele calcule le resultat
-      et le compare a la valeur attendue. Limite : 3 chiffres par operande.
+      Saisis une opération (ex : <code>199+1=</code>). Le modèle calcule le résultat
+      et le compare à la valeur attendue. Limite : 3 chiffres par opérande.
     </div>
 
     <div class="playground-row">
@@ -78,9 +112,9 @@
   <section>
     <div class="section-title">Visualisation de l'attention</div>
     <div class="section-desc">
-      Les poids d'attention montrent comment le modele relie chaque token
-      du resultat aux tokens de l'entree. La heatmap montre l'attention
-      interne a l'encodeur; le graphe de flux montre comment le decodeur
+      Les poids d'attention montrent comment le modèle relie chaque token
+      du résultat aux tokens de l'entrée. La heatmap montre l'attention
+      interne à l'encodeur ; le graphe de flux montre comment le décodeur
       consulte l'encodeur.
     </div>
 
@@ -98,27 +132,28 @@
     <div class="attention-controls">
       <label for="attn-layer">Couche</label>
       <select id="attn-layer"></select>
-      <label for="attn-head">Tete</label>
+      <label for="attn-head">Tête</label>
       <select id="attn-head"></select>
     </div>
 
     <div class="status-bar" id="attention-status"></div>
 
-    <div class="attention-canvas-wrap">
+    <div id="attention-section" class="attention-canvas-wrap">
       <div class="canvas-box">
         <h4>Self-attention dans l'encodeur</h4>
-        <canvas id="canvas-encoder" width="440" height="300"></canvas>
+        <canvas id="canvas-encoder" data-w="440" data-h="300" width="440" height="300"></canvas>
       </div>
       <div class="canvas-box">
-        <h4>Cross-attention decodeur vers encodeur</h4>
-        <canvas id="canvas-flow" width="440" height="300"></canvas>
+        <h4>Cross-attention décodeur → encodeur</h4>
+        <canvas id="canvas-flow" data-w="440" data-h="300" width="440" height="300"></canvas>
       </div>
     </div>
   </section>
 
 </main>
 
-<script src="/static/js/attention.js"></script>
-<script src="/static/js/app.js"></script>
+<script src="/static/js/architecture.js?v=4"></script>
+<script src="/static/js/attention.js?v=4"></script>
+<script src="/static/js/app.js?v=4"></script>
 </body>
 </html>
