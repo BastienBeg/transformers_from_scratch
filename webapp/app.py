@@ -205,7 +205,7 @@ class PredictRequest(BaseModel):
 
 
 @app.post("/api/predict")
-async def api_predict(req: PredictRequest):
+def api_predict(req: PredictRequest):
     cache = _get_model()
     if cache is None:
         return JSONResponse({"error": "no model loaded"}, status_code=503)
@@ -243,7 +243,7 @@ class AttentionRequest(BaseModel):
 
 
 @app.post("/api/attention")
-async def api_attention(req: AttentionRequest):
+def api_attention(req: AttentionRequest):
     cache = _get_model()
     if cache is None:
         return JSONResponse({"error": "no model loaded"}, status_code=503)
