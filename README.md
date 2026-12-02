@@ -136,9 +136,6 @@ modèle émet la fin de séquence juste après les unités au lieu du `0`.
 Le notebook [`notebooks/train_arithmetic.ipynb`](notebooks/train_arithmetic.ipynb)
 reproduit l'entraînement et détaille la précision par type, les cas tordus et les erreurs.
 
-> Documentation technique détaillée (modèle, backend, frontend) :
-> [`docs/PROJECT_GUIDE.md`](docs/PROJECT_GUIDE.md)
-
 ---
 
 ## Visualisation de l'attention
