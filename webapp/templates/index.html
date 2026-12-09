@@ -4,27 +4,48 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Arithmetic Transformer</title>
-<link rel="stylesheet" href="/static/css/style.css?v=4">
+<link rel="stylesheet" href="/static/css/style.css?v=6">
 </head>
 <body>
 
 <header>
   <h1>Arithmetic Transformer</h1>
-  <p>Transformer seq2seq from scratch en PyTorch, entraîné sur des additions et soustractions jusqu'à 3 chiffres.</p>
-  <div class="model-indicator" id="model-indicator">
-    <span style="color:#9ca3cf">Chargement des modèles...</span>
+  <p>Additions et soustractions en toutes lettres avec un Transformer implémenté en PyTorch.</p>
+  <div class="model-picker" id="model-picker" hidden>
+    <label for="model-select">Modèle</label>
+    <select id="model-select"></select>
+  </div>
+  <div class="model-indicator" id="model-indicator" role="status">
+    Chargement du modèle…
   </div>
 </header>
 
 <main>
 
+  <section aria-labelledby="playground-title">
+    <h2 class="section-title" id="playground-title">Tester le modèle</h2>
+    <p class="section-desc">
+      Écris une addition ou une soustraction en toutes lettres. Le modèle a été entraîné
+      sur des opérandes et des résultats compris entre zéro et neuf cent quatre-vingt-dix-neuf.
+      Tu peux proposer une réponse après « égale » pour la comparer à la prédiction.
+    </p>
+    <form class="playground-row" id="predict-form">
+      <input class="input" type="text" id="expr-input" aria-label="Opération à calculer"
+             value="onze plus trente-cinq égale" maxlength="512" spellcheck="false">
+      <button class="btn" id="predict-btn">Calculer</button>
+    </form>
+    <div class="examples">
+      <button type="button" class="example-btn" data-example="cent moins un égale">cent moins un égale</button>
+      <button type="button" class="example-btn" data-example="onze plus trente-cinq égale quarante-six">Essayer avec une réponse</button>
+    </div>
+    <div class="prediction-result" id="prediction-result" role="status" hidden></div>
+  </section>
+
   <!-- Architecture -->
   <section>
-    <div class="section-title">Architecture du modèle</div>
+    <h2 class="section-title">Architecture du modèle</h2>
     <div class="section-desc">
-      Schéma adaptatif généré à partir de la configuration du modèle sélectionné.
-      Survole un bloc pour voir ses paramètres. Clique sur un bloc d'attention
-      pour ouvrir la visualisation correspondante.
+      Survole un bloc pour voir ses paramètres. Clique sur une couche pour accéder à son attention.
     </div>
     <div class="arch-wrap">
       <svg id="arch-svg" class="arch-svg" viewBox="0 0 500 260" width="100%"></svg>
@@ -49,68 +70,13 @@
     </div>
     <div style="text-align:center;margin-top:0.6rem;font-size:0.78rem;color:#9ca3af">
       d_model = <span id="arch-dmodel">?</span> &middot; têtes = <span id="arch-heads">?</span> &middot;
-      ff_dim = <span id="arch-ff">?</span> &middot; param total = <span id="arch-params">?</span>k
-    </div>
-  </section>
-
-  <!-- Modèles -->
-  <section>
-    <div class="section-title">Modèles entraînés</div>
-    <div class="section-desc">
-      Seul le meilleur run de chaque configuration est affiché.
-      Clique sur <strong>Sélectionner</strong> pour choisir le modèle utilisé ensuite.
-    </div>
-    <div class="model-table-wrap">
-      <table class="model-table">
-        <thead>
-          <tr>
-            <th>Configuration</th>
-            <th>Data</th>
-            <th>d_model</th>
-            <th>Layers</th>
-            <th>Têtes</th>
-            <th>Params</th>
-            <th>Accuracy</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody id="config-tbody">
-          <tr><td colspan="8" style="color:#9ca3af;font-size:0.85rem">Chargement...</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  <!-- Playground -->
-  <section>
-    <div class="section-title">Tester le modèle</div>
-    <div class="section-desc">
-      Saisis une opération (ex : <code>199+1=</code>). Le modèle calcule le résultat
-      et le compare à la valeur attendue. Limite : 3 chiffres par opérande.
-    </div>
-
-    <div class="playground-row">
-      <input class="input" type="text" id="expr-input" value="199+1=" spellcheck="false">
-      <button class="btn" id="predict-btn">Calculer</button>
-    </div>
-
-    <div class="prediction-result" id="prediction-result">
-      Saisis une expression et clique sur Calculer.
-    </div>
-
-    <div class="examples">
-      <button class="example-btn" onclick="setExample('199+1=')">199+1=</button>
-      <button class="example-btn" onclick="setExample('100-1=')">100-1=</button>
-      <button class="example-btn" onclick="setExample('999+1=')">999+1=</button>
-      <button class="example-btn" onclick="setExample('54-15=')">54-15=</button>
-      <button class="example-btn" onclick="setExample('500-123=')">500-123=</button>
-      <button class="example-btn" onclick="setExample('7+5=')">7+5=</button>
+      ff_dim = <span id="arch-ff">?</span> &middot; paramètres = <span id="arch-params">?</span>
     </div>
   </section>
 
   <!-- Attention -->
   <section>
-    <div class="section-title">Visualisation de l'attention</div>
+    <h2 class="section-title">Visualisation de l’attention</h2>
     <div class="section-desc">
       Les poids d'attention montrent comment le modèle relie chaque token
       du résultat aux tokens de l'entrée. La heatmap montre l'attention
@@ -118,15 +84,15 @@
       consulte l'encodeur.
     </div>
 
-    <div class="playground-row">
-      <input class="input" type="text" id="attn-expr-input" value="199+1=" spellcheck="false">
-      <button class="btn" id="attn-load-btn">Visualiser</button>
-    </div>
+    <form class="playground-row" id="attention-form">
+      <input class="input" type="text" id="attn-expr-input" aria-label="Opération à visualiser"
+             value="onze plus trente-cinq égale" maxlength="512" spellcheck="false">
+      <button class="btn">Visualiser</button>
+    </form>
 
     <div class="examples">
-      <button class="example-btn" onclick="loadAttentionExample('199+1=')">199+1= (retenue)</button>
-      <button class="example-btn" onclick="loadAttentionExample('100-1=')">100-1= (emprunt)</button>
-      <button class="example-btn" onclick="loadAttentionExample('123+456=')">123+456= (simple)</button>
+      <button type="button" class="example-btn" data-attention="soixante-dix-neuf plus un égale">soixante-dix-neuf plus un égale</button>
+      <button type="button" class="example-btn" data-attention="cent moins un égale">cent moins un égale</button>
     </div>
 
     <div class="attention-controls">
@@ -136,24 +102,28 @@
       <select id="attn-head"></select>
     </div>
 
-    <div class="status-bar" id="attention-status"></div>
+    <div class="status-bar" id="attention-status" role="status"></div>
 
-    <div id="attention-section" class="attention-canvas-wrap">
+    <div id="attention-section" class="attention-canvas-wrap" hidden>
       <div class="canvas-box">
         <h4>Self-attention dans l'encodeur</h4>
-        <canvas id="canvas-encoder" data-w="440" data-h="300" width="440" height="300"></canvas>
+        <div class="canvas-scroll" tabindex="0" role="region" aria-label="Matrice d’attention de l’encodeur">
+          <canvas id="canvas-encoder" data-w="440" data-h="300" width="440" height="300"></canvas>
+        </div>
       </div>
       <div class="canvas-box">
         <h4>Cross-attention décodeur → encodeur</h4>
-        <canvas id="canvas-flow" data-w="440" data-h="300" width="440" height="300"></canvas>
+        <div class="canvas-scroll" tabindex="0" role="region" aria-label="Graphe d’attention croisée">
+          <canvas id="canvas-flow" data-w="440" data-h="300" width="440" height="300"></canvas>
+        </div>
       </div>
     </div>
   </section>
 
 </main>
 
-<script src="/static/js/architecture.js?v=4"></script>
-<script src="/static/js/attention.js?v=4"></script>
-<script src="/static/js/app.js?v=4"></script>
+<script src="/static/js/architecture.js?v=5"></script>
+<script src="/static/js/attention.js?v=5"></script>
+<script src="/static/js/app.js?v=8"></script>
 </body>
 </html>

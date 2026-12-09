@@ -1,5 +1,4 @@
-var arch = { data: null, tooltipEl: null, attentionExpr: null };
-var cors = {};
+var arch = { data: null, tooltipEl: null };
 
 function initArch() {
   arch.tooltipEl = document.getElementById("arch-tooltip");
@@ -14,23 +13,9 @@ function initArch() {
   });
 }
 
-function loadArchitecture(configId, runId) {
-  fetch("/api/architecture", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ config_id: configId, run_id: runId }),
-  })
-    .then(function(r) { return r.json(); })
-    .then(function(data) {
-      if (data.error) throw new Error(data.error);
-      arch.data = data;
-      drawArchitecture();
-      var expr = document.getElementById("attn-expr-input").value || "199+1=";
-      loadAttention(expr);
-    })
-    .catch(function(e) {
-      console.error("Architecture load error:", e.message);
-    });
+async function loadArchitecture(configId, runId) {
+  arch.data = await requestJSON("/api/architecture", { config_id: configId, run_id: runId });
+  drawArchitecture();
 }
 
 function drawArchitecture() {
@@ -51,7 +36,7 @@ function drawArchitecture() {
   document.getElementById("arch-dmodel").textContent = dm;
   document.getElementById("arch-heads").textContent = h;
   document.getElementById("arch-ff").textContent = dff;
-  document.getElementById("arch-params").textContent = (params.total / 1000).toFixed(1);
+  document.getElementById("arch-params").textContent = params.total.toLocaleString("fr-FR");
 
   // Layout constants
   var BLOCK_W = 260, BLOCK_H = 52, GAP_Y = 26;
@@ -161,7 +146,16 @@ function drawArchitecture() {
     }
     if (info && info[2] !== undefined) {
       g.setAttribute("data-layer", info[2]);
-      g.addEventListener("click", function() { clickLayer(parseInt(this.getAttribute("data-layer"))); });
+      g.setAttribute("role", "button");
+      g.setAttribute("tabindex", "0");
+      g.setAttribute("aria-label", info[0]);
+      g.addEventListener("click", () => clickLayer(info[2]));
+      g.addEventListener("keydown", event => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          clickLayer(info[2]);
+        }
+      });
     }
     return g;
   }
@@ -171,7 +165,7 @@ function drawArchitecture() {
     g.setAttribute("class", "arch-block enter");
     g.style.animationDelay = delay + "s";
     g.appendChild(rrect(x, y, w, h, 4, "#2d2a5e", "#6366f1", 1));
-    g.appendChild(txt(x + w/2, y + h/2, textVal, "12px", "#e0e0f0", "middle"));
+    g.appendChild(txt(x + w/2, y + h/2, textVal, "9px", "#e0e0f0", "middle"));
     return g;
   }
 
@@ -186,23 +180,11 @@ function drawArchitecture() {
     if (arch.tooltipEl) arch.tooltipEl.classList.remove("visible");
   }
 
-  function clickLayer(layerIdx) {
-    var expr = document.getElementById("attn-expr-input").value || "199+1=";
-    if (arch.attentionExpr !== expr) {
-      loadAttention(expr);
+  async function clickLayer(layerIdx) {
+    var expr = document.getElementById("attn-expr-input").value;
+    if (await loadAttention(expr, layerIdx)) {
+      document.getElementById("attention-section").scrollIntoView({ behavior: "smooth" });
     }
-    var check = setInterval(function() {
-      if (cachedAttention) {
-        clearInterval(check);
-        var sel = document.getElementById("attn-layer");
-        if (sel && layerIdx < sel.options.length) {
-          sel.value = layerIdx;
-          onLayerChange();
-        }
-        var sec = document.getElementById("attention-section");
-        if (sec) sec.scrollIntoView({ behavior: "smooth" });
-      }
-    }, 100);
   }
 
   // ── Column labels ──
@@ -210,9 +192,9 @@ function drawArchitecture() {
   svg.appendChild(txt(DEC_X + BLOCK_W/2, LABEL_Y, "Décodeur", "11px", "#6b7280", "middle", "bold"));
 
   // ── Row 0: tokens (centered) ──
-  var chipW = 24, chipH = 20, chipGap = 3;
-  var srcTokens = ["1","9","9","+","1","="];
-  var tgtTokens = ["=", "0", "0", "2"];  // "=" + "002" (200 en LSB)
+  var chipW = 39, chipH = 20, chipGap = 3;
+  var srcTokens = ["onze", "plus", "trente", "-", "cinq", "égale"];
+  var tgtTokens = ["[BOS]", "quarante", "-"];
 
   function centerChips(colX, n) {
     var total = n * chipW + (n - 1) * chipGap;
@@ -229,7 +211,7 @@ function drawArchitecture() {
   });
   // Captions under each token row
   svg.appendChild(txt(ENC_X + BLOCK_W/2, rowY(0) + chipH + 6, "séquence source", "9px", "#9ca3af", "middle"));
-  svg.appendChild(txt(DEC_X + BLOCK_W/2, rowY(0) + chipH + 6, "cible décalée (LSB d'abord) \u2192 200", "9px", "#9ca3af", "middle"));
+  svg.appendChild(txt(DEC_X + BLOCK_W/2, rowY(0) + chipH + 6, "préfixe de génération", "9px", "#9ca3af", "middle"));
 
   // ── Row 1: embedding ──
   var embInfo = ["Embedding + Positional", "Poids partagés. " + params.embedding + " + " + params.positional + " params"];
@@ -274,7 +256,7 @@ function drawArchitecture() {
   // Memory block
   var memY = rowY(2 + visEnc);
   var memInfo = ["Sortie encodeur (memory)", "Forme: (B, S, " + dm + "). Transmise au décodeur en K, V"];
-  svg.appendChild(block(ENC_X, memY, BLOCK_W, BLOCK_H, "Memory (sortie)", "K, V pour le décodeur", "#f59e0b", 0.7, memInfo));
+  svg.appendChild(block(ENC_X, memY, BLOCK_W, BLOCK_H, "Mémoire de l’encodeur", "K, V pour le décodeur", "#f59e0b", 0.7, memInfo));
   addVArrow(ENC_X + BLOCK_W/2, rowY(1 + visEnc), rowY(2 + visEnc) + BLOCK_H);
 
   // ── Decoder layers ──
@@ -300,10 +282,10 @@ function drawArchitecture() {
     svg.appendChild(pillG2);
   }
 
-  // Linear + Softmax
+  // Projection linéaire
   var linY = rowY(2 + visDec);
-  var linInfo = ["Linear + Softmax", "d_model -> vocabulaire (14 tokens). " + params.output_proj + " params"];
-  svg.appendChild(block(DEC_X, linY, BLOCK_W, BLOCK_H, "Linear + Softmax", "14 tokens sortie", "#374151", 0.9, linInfo));
+  var linInfo = ["Projection linéaire", "Projection vers " + cfg.vocab.length + " tokens. " + params.output_proj + " params"];
+  svg.appendChild(block(DEC_X, linY, BLOCK_W, BLOCK_H, "Projection linéaire", cfg.vocab.length + " tokens en sortie", "#374151", 0.9, linInfo));
   vArrowsDec.push({x: DEC_X + BLOCK_W/2, y1: rowY(1 + visDec), y2: rowY(2 + visDec) + BLOCK_H});
 
   // ── Option B: Token predit (labeled) + boucle autoregressive ──
@@ -312,8 +294,8 @@ function drawArchitecture() {
   predG.setAttribute("class", "arch-block enter");
   predG.style.animationDelay = "1.0s";
   // Token chip with label
-  predG.appendChild(rrect(DEC_X + BLOCK_W/2 - 14, predY, 28, 22, 4, "#374151", "#6b7280", 1));
-  predG.appendChild(txt(DEC_X + BLOCK_W/2, predY + 11, "2", "13px", "#e0e0f0", "middle", "bold"));
+  predG.appendChild(rrect(DEC_X + BLOCK_W/2 - 18, predY, 36, 22, 4, "#374151", "#6b7280", 1));
+  predG.appendChild(txt(DEC_X + BLOCK_W/2, predY + 11, "six", "12px", "#e0e0f0", "middle", "bold"));
   // Label to the left of the chip (right side is reserved for the loop)
   predG.appendChild(txt(DEC_X + BLOCK_W/2 - 20, predY + 11, "token prédit", "9px", "#9ca3af", "end"));
   svg.appendChild(predG);
@@ -321,7 +303,7 @@ function drawArchitecture() {
   vArrowsDec.push({x: DEC_X + BLOCK_W/2, y1: rowY(2 + visDec), y2: predY + 22});
 
   // ── Autoregressive loop : token predit reinjecte vers les jetons d'entree ──
-  var chipRight = DEC_X + BLOCK_W/2 + 14;
+  var chipRight = DEC_X + BLOCK_W/2 + 18;
   var predMidY = predY + 11;
   var tokenMidY = rowY(0) + chipH / 2;
   var loopRightX = DEC_X + BLOCK_W + 42;         // marge droite (hors blocs)

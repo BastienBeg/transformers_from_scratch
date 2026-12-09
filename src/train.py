@@ -1,7 +1,18 @@
-import copy
+"""Entraînement par époques du Transformer français."""
+
+from copy import deepcopy
+from math import isfinite
+from pathlib import Path
+
 import torch
-import torch.nn as nn
+from torch import nn
 from torch.utils.data import DataLoader
+
+from src.config import Config
+from src.dataset import FrenchExample
+from src.evaluation import diagnose, exact_rate
+from src.model_utils import RUNS_DIR, save_run
+from src.tokenizer import Tokenizer
 from src.metrics import sequence_accuracy, token_accuracy
 
 
@@ -19,6 +30,8 @@ def train_epoch(
     total_tok_acc = 0.0
     total_seq_acc = 0.0
     n_batches = len(dataloader)
+    if not n_batches:
+        raise ValueError("Le flux d’entraînement ne contient aucun lot.")
 
     for src, tgt_in, tgt_out in dataloader:
         src = src.to(device)
@@ -44,116 +57,58 @@ def train_epoch(
     }
 
 
-@torch.no_grad()
-def evaluate(
-    model: nn.Module,
-    dataloader: DataLoader,
-    loss_fn: nn.Module,
-    pad_token_id: int,
-    device: torch.device,
-) -> dict:
-    """Évaluation sur le jeu de validation (sans gradients)."""
-    model.eval()
-    total_loss = 0.0
-    total_tok_acc = 0.0
-    total_seq_acc = 0.0
-    n_batches = len(dataloader)
-
-    for src, tgt_in, tgt_out in dataloader:
-        src = src.to(device)
-        tgt_in = tgt_in.to(device)
-        tgt_out = tgt_out.to(device)
-
-        logits = model(src, tgt_in)
-        loss = loss_fn(logits.reshape(-1, logits.size(-1)), tgt_out.reshape(-1))
-
-        preds = logits.argmax(dim=-1)
-        total_loss += loss.item()
-        total_tok_acc += token_accuracy(preds, tgt_out, pad_token_id)
-        total_seq_acc += sequence_accuracy(preds, tgt_out, pad_token_id)
-
-    return {
-        "loss": total_loss / n_batches,
-        "token_accuracy": total_tok_acc / n_batches,
-        "sequence_accuracy": total_seq_acc / n_batches,
-    }
-
-
 def train(
     model: nn.Module,
     train_loader: DataLoader,
-    eval_loader: DataLoader,
-    n_epochs: int,
-    learning_rate: float,
-    pad_token_id: int,
-    device: torch.device,
-    patience: int = 5,
-    config=None,
-    save_dir: str | None = None,
-) -> tuple[list[dict], int | None]:
-    """Boucle d'entraînement avec early stopping.
+    validation_rows: list[FrenchExample],
+    test_rows: list[FrenchExample],
+    tokenizer: Tokenizer,
+    config: Config,
+    *,
+    directory: Path = RUNS_DIR,
+) -> str:
+    """Entraîne le modèle puis sauvegarde les poids de la meilleure époque."""
+    if config.n_epochs is None or config.n_epochs < 1:
+        raise ValueError("Choisir au moins une époque d’entraînement.")
+    if not len(train_loader) or not validation_rows or not test_rows:
+        raise ValueError("Préparer des jeux d’entraînement, de validation et de test non vides.")
 
-    À la fin, le modèle est restauré avec les poids de la meilleure époque
-    (val sequence accuracy). Si *config* et *save_dir* sont fournis, ce
-    checkpoint est sauvegardé via ``save_run`` : un entraînement = un run.
-    Retourne ``(history, run_id)``.
-    """
-    optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate)
-    loss_fn = nn.CrossEntropyLoss()
-
+    device = next(model.parameters()).device
+    optimizer = torch.optim.Adam(model.parameters(), lr=config.learning_rate)
+    loss_fn = nn.CrossEntropyLoss(ignore_index=tokenizer.pad_id)
     history = []
-    best_acc = 0.0
-    best_epoch = 0
-    best_state = copy.deepcopy(model.state_dict())
-    best_metrics: dict = {}
-    run_id = None
+    best_accuracy = -1.0
 
-    for epoch in range(n_epochs):
+    for epoch in range(1, config.n_epochs + 1):
         train_metrics = train_epoch(
-            model, train_loader, optimizer, loss_fn, pad_token_id, device
+            model, train_loader, optimizer, loss_fn, tokenizer.pad_id, device,
         )
-        eval_metrics = evaluate(
-            model, eval_loader, loss_fn, pad_token_id, device
-        )
+        if not isfinite(train_metrics["loss"]):
+            raise FloatingPointError(f"Perte non finie à l’époque {epoch}.")
 
-        current_acc = eval_metrics["sequence_accuracy"]
-        is_best = current_acc > best_acc
+        # La validation génère la réponse entière à partir de [BOS].
+        validation = diagnose(model, tokenizer, validation_rows)
+        accuracy = exact_rate(validation)
+        history.append({"epoch": epoch, "train": train_metrics, "validation_exact": accuracy})
+        print(f"Époque {epoch:3d} · perte {train_metrics['loss']:.4f} · validation {accuracy:.1%}")
 
-        print(
-            f"Epoch {epoch + 1:2d} | "
-            f"train loss: {train_metrics['loss']:.4f} | "
-            f"eval loss: {eval_metrics['loss']:.4f} | "
-            f"eval seq acc: {current_acc:.3f}"
-            f"{'  ★ best' if is_best else ''}"
-        )
-
-        record = {"train": train_metrics, "eval": eval_metrics}
-        history.append(record)
-
-        if is_best:
-            best_acc = current_acc
+        if accuracy > best_accuracy:
+            best_accuracy = accuracy
             best_epoch = epoch
-            best_state = copy.deepcopy(model.state_dict())
-            best_metrics = {
-                "best_epoch": epoch + 1,
-                "val_loss": eval_metrics["loss"],
-                "val_seq_acc": current_acc,
-                "val_tok_acc": eval_metrics["token_accuracy"],
-            }
-        elif epoch - best_epoch >= patience:
-            print(
-                f"Early stopping at epoch {epoch + 1} "
-                f"(no improvement for {patience} epochs)"
-            )
-            break
+            best_validation = validation
+            best_weights = deepcopy(model.state_dict())
 
-    model.load_state_dict(best_state)
-
-    if config is not None and save_dir is not None and best_metrics:
-        from src.model_utils import save_run
-
-        _, run_id = save_run(
-            model, config, history=history, metrics=best_metrics, base_dir=save_dir
-        )
-
-    return history, run_id
+    # Le jeu de test intervient une seule fois, après le choix des poids.
+    model.load_state_dict(best_weights)
+    metrics = {
+        "best_epoch": best_epoch,
+        "val_exact": best_accuracy,
+        "validation": best_validation,
+        "test": diagnose(model, tokenizer, test_rows),
+        "parameters": sum(parameter.numel() for parameter in model.parameters()),
+    }
+    config_id, run_id = save_run(
+        model, config, history=history, metrics=metrics,
+        base_dir=directory,
+    )
+    return f"{config_id}/run_{run_id:03d}"

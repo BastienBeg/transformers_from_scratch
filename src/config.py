@@ -1,47 +1,41 @@
-from dataclasses import dataclass, field
+"""Configuration du Transformer arithmétique en français."""
+
+from dataclasses import dataclass
+
+from src.tokenizer import Tokenizer
 
 
-@dataclass
+@dataclass(frozen=True)
 class Config:
-    """Hyperparamètres : data / modèle / entraînement / génération.
+    """Hyperparamètres du Transformer et de son entraînement."""
 
-    Les propriétés (vocab, vocab_size, pad_token_id) sont dérivées
-    automatiquement — pas besoin de les paramétrer à la main.
-    """
-    # -- Data --
-    num_digits: int = 3
-    operators: list[str] = field(default_factory=lambda: ["+", "-"])
-    pad_token: str = "[PAD]"
-
-    # -- Model --
-    d_model: int = 128
-    n_heads: int = 4
-    d_ff: int = 512
-    n_encoder_layers: int = 3
-    n_decoder_layers: int = 3
+    vocab: tuple[str, ...]
+    max_seq_len: int
+    max_generated_len: int
+    pad_token_id: int
+    seed: int = 42
+    d_model: int = 32
+    n_heads: int = 2
+    d_ff: int = 64
+    n_encoder_layers: int = 1
+    n_decoder_layers: int = 1
     dropout: float = 0.1
-    max_seq_len: int = 30
-    positional: str = "learned"  # "learned" | "sinusoidal"
-
-    # -- Training --
-    batch_size: int = 64
+    positional: str = "learned"
+    batch_size: int = 128
     learning_rate: float = 1e-3
-    n_epochs: int = 20
-    train_size: int = 50_000
-    eval_size: int = 5_000
-
-    # -- Generation --
-    max_generated_len: int = 10
-
-    @property
-    def vocab(self) -> list[str]:
-        digits = [str(d) for d in range(10)]
-        return digits + self.operators + ["=", self.pad_token]
+    split_seed: int = 42
+    n_epochs: int | None = None
 
     @property
     def vocab_size(self) -> int:
         return len(self.vocab)
 
-    @property
-    def pad_token_id(self) -> int:
-        return self.vocab.index(self.pad_token)
+    @classmethod
+    def from_tokenizer(cls, tokenizer: Tokenizer, **settings):
+        return cls(
+            vocab=tokenizer.vocab,
+            max_seq_len=max(tokenizer.max_source_tokens, tokenizer.max_result_tokens),
+            max_generated_len=tokenizer.max_result_tokens,
+            pad_token_id=tokenizer.pad_id,
+            **settings,
+        )

@@ -3,4 +3,12 @@
 notebooks
 docs
 **/__pycache__
-models/_*
+models/*
+!models/runs/
+models/runs/*
+!models/runs/cfg_f6a2b296/
+models/runs/cfg_f6a2b296/*
+!models/runs/cfg_f6a2b296/config.json
+!models/runs/cfg_f6a2b296/run_001/
+
+archive/

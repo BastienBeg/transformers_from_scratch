@@ -1,9 +1,9 @@
 /* ── Heatmap (encoder self-attention) ── */
 
-function drawHeatmap(canvas, matrix, rowLabels, colLabels, title) {
+function drawHeatmap(canvas, matrix, rowLabels, colLabels) {
   var ctx = canvas.getContext("2d");
   var dpr = window.devicePixelRatio || 1;
-  var W = parseInt(canvas.getAttribute("data-w")) || 440;
+  var W = Math.max(440, 88 + colLabels.length * 60);
   var H = parseInt(canvas.getAttribute("data-h")) || 300;
   canvas.width = W * dpr;
   canvas.height = H * dpr;
@@ -13,7 +13,7 @@ function drawHeatmap(canvas, matrix, rowLabels, colLabels, title) {
 
   var rows = matrix.length;
   var cols = matrix[0].length;
-  var padL = 32;
+  var padL = 72;
   var padR = 20;
   var padT = 24;
   var padB = 28;
@@ -22,12 +22,6 @@ function drawHeatmap(canvas, matrix, rowLabels, colLabels, title) {
   var cellH = (H - padT - padB) / rows;
 
   ctx.clearRect(0, 0, W, H);
-
-  // Title
-  ctx.fillStyle = "#6b7280";
-  ctx.font = "12px system-ui, sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText(title, W / 2, 16);
 
   // Grid lines
   ctx.strokeStyle = "#f3f4f6";
@@ -83,10 +77,10 @@ function heatColor(v) {
 
 /* ── Flow graph (decoder cross-attention) ── */
 
-function drawFlow(canvas, cross, srcTokens, tgtTokens, layer, head) {
+function drawFlow(canvas, cross, srcTokens, tgtTokens) {
   var ctx = canvas.getContext("2d");
   var dpr = window.devicePixelRatio || 1;
-  var W = parseInt(canvas.getAttribute("data-w")) || 440;
+  var W = Math.max(440, 76 + (Math.max(srcTokens.length, tgtTokens.length) - 1) * 65);
   var H = parseInt(canvas.getAttribute("data-h")) || 300;
   canvas.width = W * dpr;
   canvas.height = H * dpr;
@@ -98,23 +92,8 @@ function drawFlow(canvas, cross, srcTokens, tgtTokens, layer, head) {
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, W, H);
 
-  // Show title
-  ctx.fillStyle = "#6b7280";
-  ctx.font = "12px system-ui, sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "top";
-  ctx.fillText("Flux d'attention décodeur → encodeur", W / 2, 8);
-
-  // Build display tokens: skip "=" start, reverse (LSB -> MSB)
-  var tgtDisplay = [];
-  var crossIdx = [];
-  for (var i = tgtTokens.length - 1; i >= 1; i--) {
-    tgtDisplay.push(tgtTokens[i]);
-    crossIdx.push(i);
-  }
-  var T = tgtDisplay.length;
+  var T = tgtTokens.length;
   var S = srcTokens.length;
-  if (T === 0 || S === 0) return;
 
   // Compute positions
   var padL = 40, padR = 40, padT = 30, padB = 30;
@@ -127,15 +106,14 @@ function drawFlow(canvas, cross, srcTokens, tgtTokens, layer, head) {
   for (var i = 0; i < S; i++) {
     xSrc.push(padL + (i / (S - 1)) * drawW);
   }
-  var xTgt = [];
-  for (var i = 0; i < T; i++) {
-    xTgt.push(padL + (i / Math.max(1, T - 1)) * drawW);
-  }
+  var xTgt = tgtTokens.map(function(_, index) {
+    return T === 1 ? W / 2 : padL + (index / (T - 1)) * drawW;
+  });
 
   // Find max weight
   var maxW = 0;
   for (var t = 0; t < T; t++) {
-    var row = cross[crossIdx[t]];
+    var row = cross[t];
     for (var s = 0; s < S; s++) {
       if (row[s] > maxW) maxW = row[s];
     }
@@ -144,7 +122,7 @@ function drawFlow(canvas, cross, srcTokens, tgtTokens, layer, head) {
 
   // Draw arrows
   for (var t = 0; t < T; t++) {
-    var row = cross[crossIdx[t]];
+    var row = cross[t];
     for (var s = 0; s < S; s++) {
       var w = row[s];
       if (w < 0.03) continue;
@@ -163,12 +141,13 @@ function drawFlow(canvas, cross, srcTokens, tgtTokens, layer, head) {
   // Draw source tokens (rounded rects, dark indigo, white text)
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = "600 14px system-ui, sans-serif";
-  var size = 34;
+  ctx.font = "600 11px system-ui, sans-serif";
+  var size = 28;
+  var tokenWidth = 62;
   for (var i = 0; i < S; i++) {
-    var x = xSrc[i] - size / 2;
+    var x = xSrc[i] - tokenWidth / 2;
     var y = ySrc - size / 2;
-    rrect(ctx, x, y, size, size, 6);
+    rrect(ctx, x, y, tokenWidth, size, 6);
     ctx.fillStyle = "#4338ca";
     ctx.fill();
     ctx.fillStyle = "#ffffff";
@@ -177,13 +156,13 @@ function drawFlow(canvas, cross, srcTokens, tgtTokens, layer, head) {
 
   // Draw result tokens (rounded rects, dark emerald, white text)
   for (var i = 0; i < T; i++) {
-    var x = xTgt[i] - size / 2;
+    var x = xTgt[i] - tokenWidth / 2;
     var y = yTgt - size / 2;
-    rrect(ctx, x, y, size, size, 6);
+    rrect(ctx, x, y, tokenWidth, size, 6);
     ctx.fillStyle = "#047857";
     ctx.fill();
     ctx.fillStyle = "#ffffff";
-    ctx.fillText(tgtDisplay[i], xTgt[i], yTgt + 1);
+    ctx.fillText(tgtTokens[i], xTgt[i], yTgt + 1);
   }
 
   // Labels
@@ -191,9 +170,9 @@ function drawFlow(canvas, cross, srcTokens, tgtTokens, layer, head) {
   ctx.font = "10px system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "bottom";
-  ctx.fillText("entree", W / 2, ySrc - size / 2 - 4);
+  ctx.fillText("Entrée de l’encodeur", W / 2, ySrc - size / 2 - 4);
   ctx.textBaseline = "top";
-  ctx.fillText("résultat", W / 2, yTgt + size / 2 + 4);
+  ctx.fillText("Tokens prédits par le décodeur", W / 2, yTgt + size / 2 + 4);
 }
 
 function rrect(ctx, x, y, w, h, r) {

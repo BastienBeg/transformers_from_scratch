@@ -1,223 +1,98 @@
-<div align="center">
+# Arithmetic Transformer · From Scratch
 
-# Arithmetic Transformer - From Scratch
+[![Tests](https://github.com/BastienBeg/transformers_from_scratch/actions/workflows/tests.yml/badge.svg)](https://github.com/BastienBeg/transformers_from_scratch/actions/workflows/tests.yml)
+[![Licence MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
-[![tests](https://github.com/BastienBeg/transformers_from_scratch/actions/workflows/tests.yml/badge.svg)](https://github.com/BastienBeg/transformers_from_scratch/actions/workflows/tests.yml)
-[![Python](https://img.shields.io/badge/python-3.11-blue?logo=python&logoColor=white)](https://www.python.org/)
-[![PyTorch](https://img.shields.io/badge/PyTorch-2.14-ee4c2c?logo=pytorch&logoColor=white)](https://pytorch.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.165-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![License](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
+Un Transformer encodeur-décodeur implémenté en PyTorch apprend à résoudre des additions et des soustractions **en français, de bout en bout**.
 
-Transformer seq2seq écrit de zéro en PyTorch, entraîné à faire des additions
-et des soustractions sur des données synthétiques équilibrées par type d'opération.
+> **Entrée** · onze plus trente-cinq égale<br>
+> **Sortie** · quarante-six
 
-</div>
+Le modèle livré atteint **99,08 % en validation (863/871)** et **98,75 % sur le jeu de test (870/881)**. Les opérandes et les résultats du domaine évalué vont de zéro à neuf cent quatre-vingt-dix-neuf.
 
----
+## Lancer la démo
 
-## Démo
-
-```bash
-pip install -r webapp/requirements-web.txt
-uvicorn webapp.app:app --port 8000
-```
-
-Ou avec Docker, depuis la racine du dépôt :
+Depuis la racine du projet, avec Docker :
 
 ```bash
 docker build -f webapp/Dockerfile -t arithmetic-transformer .
-docker run -p 8000:8000 arithmetic-transformer
+docker run --rm -p 8000:8000 arithmetic-transformer
 ```
 
-Puis ouvrir [http://localhost:8000](http://localhost:8000). Le modèle de démo
-(`models/cfg_aefc2b62`) est versionné dans le dépôt : rien à entraîner.
-
-<p align="center">
-  <img src="docs/webapp_screenshot.png" alt="Interface web" width="700">
-</p>
-
----
-
-## Fonctionnalités
-
-- **Transformer from scratch** : encodeur, décodeur, multi-head attention, positional encoding, tout est implémenté sans `nn.Transformer`
-- **Dataset équilibré et sans fuite** : 31 types d'opérations, chacun avec le même budget d'exemples, paires uniques et jeux train / validation / test disjoints
-- **99,7 % de précision sur le jeu de test**, mesurée en génération autorégressive (le modèle ne voit jamais la réponse)
-- **Interface web interactive** : test des prédictions, visualisation de l'attention, sélection des modèles entraînés
-- **Sauvegarde par run** : chaque entraînement est versionné avec sa configuration, son historique et ses métriques
-
----
-
-## Architecture
-
-```mermaid
-graph LR
-    src["54+39="] --> Emb[Embedding]
-    Emb --> Pos[Positional Encoding]
-    Pos --> Enc[Encoder x3]
-    tgt["="] --> Emb2[Embedding]
-    Emb2 --> Pos2[Positional Encoding]
-    Pos2 --> Dec[Decoder x3]
-    Enc --> Dec
-    Dec --> Out[Projection]
-    Out --> logits[Logits]
-```
-
-Le modèle suit l'architecture Transformer originale (Vaswani et al., 2017) :
-
-- **Embedding** : chaque caractère est projeté dans un espace de dimension `d_model`
-- **Positional Encoding** (appris) : injection de l'information de position
-- **Encodeur** : 3 couches de self-attention + feed-forward, avec add & norm
-- **Décodeur** : 3 couches de self-attention causale + cross-attention sur l'encodeur + feed-forward
-- **Sortie** : projection linéaire sur le vocabulaire (14 tokens : 0-9, +, -, =, PAD)
-
----
-
-## Dataset
-
-Le dataset est généré algorithmiquement : chaque opération est une paire
-`(expression, résultat)` comme `"199+1="` → `"200"`. Le résultat est inversé
-(LSB-first : les unités d'abord) pour faciliter l'apprentissage des retenues.
-
-Les opérations sont classées en **31 types** selon le nombre de chiffres des
-opérandes et du résultat :
-
-| Type | Exemple | Description |
-|---|---|---|
-| 1D+1D=1D | `5+3=` | Addition simple |
-| 2D+2D=3D | `99+1=` | Addition avec retenue |
-| 3D-2D=1D | `100-99=` | Soustraction avec emprunt maximal |
-| ... | ... | ... |
-
-**Pourquoi équilibrer ?** Avec un tirage uniforme dans `[0, 999]`, environ 81 %
-des opérations sont du type `3D op 3D`, et les cas courts ou les changements de
-longueur sont presque absents. Ici, chaque type reçoit le même budget.
-
-**Pourquoi dédupliquer ?** Certains types sont minuscules (`1D+1D=1D` n'a que 55
-paires possibles). Les tirer avec remise remplit le dataset de doublons et met
-les mêmes opérations en entraînement et en évaluation. Les paires sont donc
-uniques, puis découpées par type en trois ensembles disjoints :
-
-| Ensemble | Taille | Rôle |
-|---|---|---|
-| Train | 7 621 | apprentissage |
-| Validation | 1 361 | early stopping, choix du checkpoint |
-| Test | 1 603 | score final, jamais vu pendant l'entraînement |
-
----
-
-## Entraînement et résultats
-
-| Paramètre | Valeur |
-|---|---|
-| d_model | 32 |
-| têtes | 4 |
-| couches | 3 encodeur + 3 décodeur |
-| d_ff | 128 |
-| paramètres | 89 646 |
-| optimiseur | Adam, lr 1e-3 |
-| batch size | 64 |
-| early stopping | patience 10 (100 époques max) |
-
-<p align="center">
-  <img src="docs/training_curves.png" alt="Courbes d'entraînement" width="650">
-</p>
-
-L'entraînement prend quelques minutes sur CPU. La précision reste faible pendant
-une vingtaine d'époques, puis grimpe brutalement entre les époques 20 et 40, quand
-le modèle « comprend » la propagation des retenues. Le meilleur checkpoint est
-atteint à l'époque 71.
-
-**Sur le jeu de test : 99,7 % (1598/1603)**, avec 100 % sur 30 des 31 types.
-Les 5 erreurs ont toutes la même forme : une soustraction dont le résultat a un
-**zéro au rang des dizaines** (`628-524=104` → `4`, `911-309=602` → `2`). Le
-modèle émet la fin de séquence juste après les unités au lieu du `0`.
-
-Le notebook [`notebooks/train_arithmetic.ipynb`](notebooks/train_arithmetic.ipynb)
-reproduit l'entraînement et détaille la précision par type, les cas tordus et les erreurs.
-
----
-
-## Visualisation de l'attention
-
-Les poids d'attention montrent comment l'information circule dans le modèle.
-Sur l'exemple `199 + 1 = 200`, la tête 0 de la couche 1 de l'encodeur a appris un
-motif très net : **chaque token regarde son voisin de droite** (poids ≈ 1). Pour
-un chiffre, le voisin de droite est le chiffre de rang inférieur, c'est-à-dire
-celui d'où vient une éventuelle retenue.
-
-<p align="center">
-  <img src="docs/attention_heatmap.png" alt="Heatmap d'attention" width="400">
-</p>
-
-Les autres têtes se spécialisent différemment : dans la première couche, l'une
-concentre toute l'attention sur l'opérateur `+` / `-`, et dans la dernière couche
-plusieurs têtes utilisent le token `=` comme point d'agrégation. La webapp permet
-d'explorer toutes les têtes, couche par couche.
-
----
-
-## Contenu du projet
-
-```
-src/
-  config.py           Hyperparamètres (dataclass)
-  tokenizer.py        Encodage/décodage caractère par caractère
-  dataset.py          Génération équilibrée, split par type, collate
-  positional.py       Positional encoding (appris ou sinusoïdal)
-  attention.py        Multi-head attention (Q/K/V, masques)
-  encoder.py          Couche d'encodeur + pile
-  decoder.py          Couche de décodeur + pile (self + cross)
-  model.py            Transformer seq2seq + génération
-  train.py            Boucle d'entraînement + early stopping
-  model_utils.py      Prédiction, évaluation, save/load par run
-  metrics.py          Sequence et token accuracy
-
-webapp/
-  app.py              API FastAPI (8 endpoints)
-  templates/          Page HTML unique
-  static/             CSS + JS (heatmap Canvas et graphe de flux)
-
-notebooks/
-  train_arithmetic.ipynb                   Entraînement, évaluation, attention
-  notebook_transformers_pedagogique.ipynb  Cours sur les Transformers
-
-models/cfg_aefc2b62/  Modèle de démo (checkpoint + métriques)
-tests/                79 tests unitaires (pytest)
-```
-
----
-
-## Reproduire
+Ou dans le devcontainer :
 
 ```bash
-pip install -r requirements.txt
-python -m pytest                                    # tests
-jupyter lab notebooks/train_arithmetic.ipynb        # entraînement
-python scripts/generate_readme_images.py            # images du README
+OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 uvicorn webapp.app:app --port 8000
 ```
 
----
+Pour rendre disponibles les runs entraînés dans le notebook avec Docker,
+monter leur dossier depuis la racine du projet :
 
-## Tech stack
+```bash
+docker run --rm -p 8000:8000 \
+  --mount "type=bind,source=$PWD/models/runs,target=/app/models/runs,readonly" \
+  arithmetic-transformer
+```
 
-| Couche | Technologie |
-|---|---|
-| Modèle | PyTorch (CPU) |
-| Backend | FastAPI |
-| Frontend | HTML / CSS / Canvas vanilla |
-| Visualisation | Matplotlib + Canvas JS |
-| Tests | pytest + GitHub Actions |
-| Conteneurisation | Docker |
-| Entraînement | Jupyter notebook |
+Ouvrir [localhost:8000](http://localhost:8000). Le checkpoint est fourni avec le projet dans [cfg_f6a2b296/run_001](models/runs/cfg_f6a2b296/run_001). La démo permet de saisir une opération, de comparer la prédiction à une réponse proposée et d’explorer l’attention par couche et par tête. Les modèles entraînés dans le notebook apparaissent dans le sélecteur de la démo.
 
----
+<p align="center">
+  <img src="docs/webapp_screenshot.png" alt="Démo française avec prédiction, schéma du Transformer et visualisation de l’attention" width="760">
+</p>
+
+## Des mots aux mots
+
+Le tokenizer découpe les nombres en mots et en traits d’union. L’encodeur reçoit les deux opérandes, l’opérateur et « égale ». Le décodeur part de `[BOS]` et génère une réponse en français jusqu’à `[EOS]`. `[PAD]` sert à regrouper les séquences de longueurs différentes.
+
+```mermaid
+flowchart LR
+  S["onze plus trente-cinq égale"] --> T["Tokens français"]
+  T --> E["Encodeur × 3"]
+  E --> D["Décodeur × 3"]
+  B["[BOS] et tokens déjà générés"] --> D
+  D --> O["quarante · - · six · [EOS]"]
+```
+
+L’inférence travaille sur les tokens français. Les opérations sur des entiers servent à fabriquer les exemples et à diagnostiquer les erreurs hors du modèle. Lorsqu’une réponse suit « égale », elle est comparée au texte généré après l’inférence.
+
+L’implémentation couvre les embeddings, les positions apprises, l’attention multi-tête, les masques et les blocs encodeur-décodeur. Le modèle utilise **254 369 paramètres**, une dimension d'embedding de **64**, **4 têtes** et une couche feed-forward de dimension **128** dans chaque bloc. [Code du Transformer](src/model.py) · [Génération et chargement](src/model_utils.py)
+
+## Données et résultats
+
+Le corpus synthétique contient **13 009 expressions d’entraînement**, **871 de validation**
+et **881 de test**. Les deux ordres d’une addition restent dans le même jeu.
+
+| Mesure du modèle officiel | Exact match |
+| --- | ---: |
+| Validation, meilleur checkpoint à l’époque 187 sur 200 | 863/871 · 99,08 % |
+| Jeu de test | 870/881 · 98,75 % |
+
+L’exact match compare toute la séquence générée à la cible, fin de séquence comprise.
+La démo affiche le score de test du modèle sélectionné.
+
+<p align="center">
+  <img src="docs/training_curves.png" alt="Perte d’entraînement et exact match en validation du modèle français" width="760">
+</p>
+
+## Explorer l’attention
+
+Dans la démo, la matrice de gauche montre quels tokens de l’entrée l’encodeur consulte. Le graphe de droite montre ce que le décodeur consulte à chaque étape de génération, dans l’ordre où sont prédits les tokens. Voici une tête de la première couche de l’encodeur pour « onze plus trente-cinq égale ».
+
+<p align="center">
+  <img src="docs/attention_heatmap.png" alt="Matrice d’attention de l’encodeur pour onze plus trente-cinq égale" width="430">
+</p>
+
+## Reproduire et explorer
+
+- [Notebook d’entraînement](notebooks/train_arithmetic.ipynb) · lire les tokens et les lots, charger ou entraîner un modèle, explorer les courbes, les erreurs et l’attention.
+- [Entraîner et tester le modèle français](docs/training.md) · recette d’entraînement, données et utilisation dans la démo.
+- [Notebook pédagogique](notebooks/notebook_transformers_pedagogique.ipynb) · cours illustré sur les Transformers.
+
+```bash
+python -m pytest
+jupyter lab notebooks/train_arithmetic.ipynb
+```
 
 ## Licence
 
 [MIT](LICENSE)
-
----
-
-*Projet réalisé dans le cadre de l'apprentissage des Transformers :
-implémentation pédagogique, pas de production.*

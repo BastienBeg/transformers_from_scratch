@@ -26,6 +26,6 @@
     "source=hf-cache,target=/root/.cache/huggingface,type=volume"
   ],
   "remoteUser": "root",
-  "postCreateCommand": "curl -fsSL https://opencode.ai/install | bash && pip install playwright && python -m playwright install chromium",
+  "postCreateCommand": "curl -fsSL https://opencode.ai/install | bash && pip install playwright && python -m playwright install --with-deps chromium",
   "containerEnv": { "OPENROUTER_API_KEY": "${localEnv:OPENROUTER_API_KEY}" }
 }

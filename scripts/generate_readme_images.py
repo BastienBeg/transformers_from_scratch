@@ -1,107 +1,66 @@
-"""Génère les images du README : courbes d'entraînement + heatmap d'attention."""
-import sys, json
-from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+"""Génère la courbe d’apprentissage et la carte d’attention de la démo."""
 
-import torch
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-import numpy as np
+from matplotlib.ticker import PercentFormatter
+import torch
 
-from src.model import TransformerSeq2Seq
-from src.tokenizer import CharTokenizer
-from src.model_utils import load_best_run, get_attention
+from src.model_utils import DEMO_RUN, inspect_attention, load_run
+from src.tokenizer import Tokenizer
 
-OUT = Path(__file__).resolve().parent.parent / "docs"
-OUT.mkdir(parents=True, exist_ok=True)
-
-# Tête montrée dans le README : chaque token regarde son voisin de droite
-# (le chiffre de rang inférieur, d'où vient la retenue).
-LAYER, HEAD = 1, 0
+OUT = Path(__file__).resolve().parents[1] / "docs"
+EXPRESSION = "onze plus trente-cinq égale"
 
 
-def generate_training_curves():
-    """Charge le meilleur run et trace loss + accuracy."""
-    model, config, results, cid, rid = load_best_run(TransformerSeq2Seq)
-    history = results.get("history", [])
-    if not history:
-        print("Pas d'historique pour le best run, skipping courbes.")
-        return
-
-    epochs = list(range(1, len(history) + 1))
-    train_loss = [h["train"]["loss"] for h in history]
-    eval_loss = [h["eval"]["loss"] for h in history]
-    eval_acc = [h["eval"]["sequence_accuracy"] for h in history]
-
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 3.5))
-
-    ax1.plot(epochs, train_loss, label="Train", color="#6366f1", linewidth=1.5)
-    ax1.plot(epochs, eval_loss, label="Validation", color="#f59e0b", linewidth=1.5)
-    ax1.set_xlabel("Epoch")
-    ax1.set_ylabel("Loss")
-    ax1.legend(frameon=False)
-    ax1.grid(True, alpha=0.3)
-
-    best_acc = max(eval_acc)
-    best_epoch_idx = eval_acc.index(best_acc)
-    ax2.plot(epochs, eval_acc, color="#10b981", linewidth=1.5)
-    ax2.scatter([epochs[best_epoch_idx]], [best_acc], color="#059669", s=40, zorder=5)
-    ax2.set_xlabel("Epoch")
-    ax2.set_ylabel("Sequence Accuracy")
-    ax2.grid(True, alpha=0.3)
-    ax2.set_ylim(-0.05, 1.05)
-
-    fig.suptitle(
-        f"Entraînement du modèle de démo ({cid}/run_{rid:03d})",
-        fontsize=11, fontweight="bold", y=1.02
-    )
-    plt.tight_layout()
-    path = OUT / "training_curves.png"
-    fig.savefig(path, dpi=150, bbox_inches="tight")
+def generate_training_curves(results):
+    history = results["history"]
+    scored = [row for row in history if "validation_exact" in row]
+    trained = [row for row in history if row.get("train") is not None]
+    best = results["metrics"]
+    fig, (loss, accuracy) = plt.subplots(1, 2, figsize=(9, 3.3), layout="constrained")
+    loss.plot([row["epoch"] for row in trained], [row["train"]["loss"] for row in trained], color="#6366f1")
+    loss.set(ylabel="Perte d’entraînement")
+    accuracy.plot([row["epoch"] for row in scored], [row["validation_exact"] for row in scored], color="#047857")
+    accuracy.scatter(best["best_epoch"], best["val_exact"], color="#047857", zorder=3)
+    accuracy.set(ylabel="Exact match en validation", ylim=(0, 1.05))
+    accuracy.yaxis.set_major_formatter(PercentFormatter(1))
+    for axis in (loss, accuracy):
+        axis.set(xlabel="Époques")
+        axis.grid(alpha=.25)
+    fig.savefig(OUT / "training_curves.png", dpi=160)
     plt.close(fig)
-    print(f"Courbes sauvegardées : {path}")
 
 
-def generate_attention_heatmap():
-    """Génère la heatmap d'attention de l'encodeur pour 199+1=."""
-    model, config, results, cid, rid = load_best_run(TransformerSeq2Seq)
-    tokenizer = CharTokenizer(config)
-
-    attn = get_attention(model, tokenizer, "199+1=", max_len=6)
-    layer, head = LAYER, HEAD
-    src_tokens = attn["src_tokens"]
-    matrix = attn["encoder"][layer, head].cpu().numpy()
-    S = len(src_tokens)
-
-    fig, ax = plt.subplots(figsize=(5.5, 5))
-    im = ax.imshow(matrix, cmap="Blues", vmin=0, vmax=1)
-    ax.set_xticks(range(S))
-    ax.set_yticks(range(S))
-    ax.set_xticklabels(src_tokens, fontsize=12)
-    ax.set_yticklabels(src_tokens, fontsize=12)
-    ax.set_title(
-        f"Self-attention de l'encodeur (couche {layer}, tête {head})\npour 199 + 1 = 200",
-        fontsize=11
-    )
-
-    for i in range(S):
-        for j in range(S):
-            v = matrix[i, j]
-            if v > 0.05:
-                ax.text(j, i, f"{v:.2f}", ha="center", va="center",
-                        fontsize=8, color="black" if v < 0.7 else "white")
-
-    cbar = plt.colorbar(im, ax=ax, fraction=0.046)
-    cbar.set_label("Poids d'attention", fontsize=9)
-    plt.tight_layout()
-    path = OUT / "attention_heatmap.png"
-    fig.savefig(path, dpi=150, bbox_inches="tight")
+def generate_attention_heatmap(model, tokenizer):
+    attention = inspect_attention(model, tokenizer, EXPRESSION)
+    tokens = attention["src_tokens"]
+    matrix = attention["encoder"][0, 0]
+    positions = range(len(tokens))
+    fig, axis = plt.subplots(figsize=(5.8, 4.5), layout="constrained")
+    image = axis.imshow(matrix, cmap="Purples", vmin=0, vmax=1)
+    axis.set_xticks(positions, tokens, rotation=25, ha="right")
+    axis.set_yticks(positions, tokens)
+    axis.set(title="Attention de l’encodeur · couche 1, tête 1", xlabel="Token consulté", ylabel="Token de départ")
+    for i in positions:
+        for j in positions:
+            value = matrix[i, j].item()
+            if value >= .05:
+                axis.text(j, i, f"{value:.2f}", ha="center", va="center",
+                          color="white" if value > .65 else "#252342", fontsize=9)
+    fig.colorbar(image, ax=axis, label="Poids d’attention")
+    fig.savefig(OUT / "attention_heatmap.png", dpi=160)
     plt.close(fig)
-    print(f"Heatmap sauvegardée : {path}")
 
 
 if __name__ == "__main__":
-    generate_training_curves()
-    generate_attention_heatmap()
-    print("Terminé.")
+    torch.set_num_threads(2)
+    tokenizer = Tokenizer()
+    model, _, results = load_run(DEMO_RUN, tokenizer)
+    generate_training_curves(results)
+    generate_attention_heatmap(model, tokenizer)

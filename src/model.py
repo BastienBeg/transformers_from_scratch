@@ -11,7 +11,6 @@ class TransformerSeq2Seq(nn.Module):
     Pipeline : src → Embedding + Position → Encoder
                tgt → Embedding + Position → Decoder → Output projection → logits
 
-    ``generate()`` décode pas à pas (autoregressif) avec arrêt sur [PAD].
     ``return_attention=True`` renvoie les poids pour analyse.
     """
 
@@ -86,50 +85,3 @@ class TransformerSeq2Seq(nn.Module):
         if return_attention:
             return logits, enc_attn, dec_self_attn, dec_cross_attn
         return logits
-
-    @torch.no_grad()
-    def generate(
-        self,
-        src: torch.Tensor,
-        max_len: int,
-        tokenizer,
-    ) -> torch.Tensor:
-        """Décodage autorégressif : prédit token par token jusqu'à [PAD]."""
-        self.eval()
-        batch_size = src.size(0)
-        device = src.device
-
-        src_padding_mask = self._make_padding_mask(src)
-        src_embedded = self.dropout(
-            self.pos_encoding(self.embedding(src) * (self.d_model**0.5))
-        )
-        enc_out = self.encoder(src_embedded, src_padding_mask)
-
-        decoder_input = torch.full(
-            (batch_size, 1),
-            tokenizer.stoi["="],
-            dtype=torch.long,
-            device=device,
-        )
-
-        finished = torch.zeros(batch_size, dtype=torch.bool, device=device)
-
-        for _ in range(max_len):
-            tgt_embedded = self.dropout(
-                self.pos_encoding(
-                    self.embedding(decoder_input) * (self.d_model**0.5)
-                )
-            )
-            causal_mask = self._make_causal_mask(decoder_input.size(1), device)
-            dec_out = self.decoder(
-                tgt_embedded, enc_out, causal_mask, src_padding_mask
-            )
-            logits = self.output_proj(dec_out[:, -1:, :])
-            next_token = logits.argmax(dim=-1)
-            decoder_input = torch.cat([decoder_input, next_token], dim=1)
-
-            finished = finished | (next_token.squeeze(-1) == self.pad_token_id)
-            if finished.all():
-                break
-
-        return decoder_input

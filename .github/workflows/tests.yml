@@ -17,6 +17,6 @@ jobs:
       - name: Install dependencies
         run: |
           pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install pytest
+          pip install pytest httpx -r webapp/requirements-web.txt
       - name: Run tests
         run: python -m pytest -q
